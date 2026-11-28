@@ -472,3 +472,27 @@ def change_password(
     db.commit()
     clear_refresh_cookie(response)
     return {"message": "Password changed. Please log in again."}
+
+
+@router.get("/sessions")
+def get_sessions(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    sessions = (
+        db.query(AuthSession)
+        .filter(
+            AuthSession.user_id == current_user.id,
+            AuthSession.revoked_at.is_(None),
+        )
+        .all()
+    )
+
+    return [
+        {
+            "id": session.id,
+            "created_at": session.created_at,
+            "expires_at": session.expires_at,
+        }
+        for session in sessions
+    ]
