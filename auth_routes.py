@@ -7,6 +7,8 @@ import logging
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
+import os
+import resend
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
@@ -150,33 +152,25 @@ def current_session_id(credentials: HTTPAuthorizationCredentials) -> str:
         raise HTTPException(status_code=401, detail="Invalid access token")
 
 
+
 def send_email(to_email: str, subject: str, body: str) -> None:
-    host = os.getenv("SMTP_HOST", "smtp.gmail.com")
-    port = int(os.getenv("SMTP_PORT", "587"))
-    username = os.getenv("SMTP_USERNAME")
-    password = os.getenv("SMTP_PASSWORD")
-    from_email = os.getenv("SMTP_FROM") or username
+    api_key = os.getenv("RESEND_API_KEY")
+    from_email = os.getenv("SMTP_FROM")
 
-    if not username or not password or not from_email:
-        raise RuntimeError("SMTP configuration is missing.")
+    if not api_key or not from_email:
+        raise RuntimeError("Resend email configuration is missing.")
 
-    message = EmailMessage()
-    message["Subject"] = subject
-    message["From"] = from_email
-    message["To"] = to_email
-    message.set_content(body)
+    resend.api_key = api_key
 
-    if port == 465:
-        with smtplib.SMTP_SSL(host, port, timeout=20) as server:
-            server.login(username, password)
-            server.send_message(message)
-    else:
-        with smtplib.SMTP(host, port, timeout=20) as server:
-            server.ehlo()
-            server.starttls()
-            server.ehlo()
-            server.login(username, password)
-            server.send_message(message)
+    response = resend.Emails.send({
+        "from": from_email,
+        "to": [to_email],
+        "subject": subject,
+        "text": body,
+    })
+
+    if not response or not response.get("id"):
+        raise RuntimeError("Email provider did not confirm sending.")
 
 
 def revoke_user_sessions(db: Session, user_id: int, except_session_id: str = None):
