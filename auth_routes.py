@@ -150,7 +150,7 @@ def current_session_id(credentials: HTTPAuthorizationCredentials) -> str:
         raise HTTPException(status_code=401, detail="Invalid access token")
 
 
-def send_email(to_email: str, subject: str, body: str) -> bool:
+def send_email(to_email: str, subject: str, body: str) -> None:
     host = os.getenv("SMTP_HOST", "smtp.gmail.com")
     port = int(os.getenv("SMTP_PORT", "587"))
     username = os.getenv("SMTP_USERNAME")
@@ -158,8 +158,7 @@ def send_email(to_email: str, subject: str, body: str) -> bool:
     from_email = os.getenv("SMTP_FROM") or username
 
     if not username or not password or not from_email:
-        logger.error("SMTP configuration is missing.")
-        return False
+        raise RuntimeError("SMTP configuration is missing.")
 
     message = EmailMessage()
     message["Subject"] = subject
@@ -167,25 +166,17 @@ def send_email(to_email: str, subject: str, body: str) -> bool:
     message["To"] = to_email
     message.set_content(body)
 
-    try:
-        if port == 465:
-            with smtplib.SMTP_SSL(host, port, timeout=20) as server:
-                server.login(username, password)
-                server.send_message(message)
-        else:
-            with smtplib.SMTP(host, port, timeout=20) as server:
-                server.ehlo()
-                server.starttls()
-                server.ehlo()
-                server.login(username, password)
-                server.send_message(message)
-
-        logger.info("Password reset email sent to %s", to_email)
-        return True
-
-    except Exception:
-        logger.exception("SMTP failed to send email to %s", to_email)
-        return False
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=20) as server:
+            server.login(username, password)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=20) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(username, password)
+            server.send_message(message)
 
 
 def revoke_user_sessions(db: Session, user_id: int, except_session_id: str = None):
@@ -360,24 +351,19 @@ def forgot_password(
     data: ForgotPasswordRequest,
     db: Session = Depends(get_db),
 ):
-    generic_response = {
-        "message": (
-            "If an account exists for this email, "
-            "password reset instructions will be sent."
-        )
-    }
-
     email = str(data.email).strip().lower()
 
     user = db.query(User).filter(
         User.email == email
     ).first()
 
-    # Always return the same response for unknown emails.
+    # Return an explicit error if the account doesn't exist.
     if not user:
-        return generic_response
+        raise HTTPException(
+            status_code=404,
+            detail="No account found with this email address.",
+        )
 
-    # Generate a secure one-time token.
     raw_token = secrets.token_urlsafe(32)
 
     token_row = AuthActionToken(
@@ -389,9 +375,11 @@ def forgot_password(
 
     db.add(token_row)
     db.commit()
+    db.refresh(token_row)
 
     frontend_url = os.getenv(
         "FRONTEND_URL",
+        "https://prooflynk.app",
     ).rstrip("/")
 
     reset_url = (
@@ -410,25 +398,38 @@ Click the link below to reset your password:
 
 This link expires in {RESET_MINUTES} minutes and can only be used once.
 
-If you did not request a password reset, you can ignore this email.
+If you did not request this, you can ignore this email.
 
 Thanks,
 Prooflynk Team
 """
 
-    email_sent = send_email(
-        to_email=user.email,
-        subject="Reset your Prooflynk password",
-        body=email_body,
-    )
+    try:
+        send_email(
+            to_email=user.email,
+            subject="Reset your Prooflynk password",
+            body=email_body,
+        )
 
-    if not email_sent:
-        logger.error(
-            "Password reset email could not be sent for user ID %s",
+    except Exception as exc:
+        logger.exception(
+            "Failed to send password reset email for user ID %s",
             user.id,
         )
 
-    return generic_response
+        # Remove the reset token if email delivery failed.
+        db.delete(token_row)
+        db.commit()
+
+        raise HTTPException(
+            status_code=502,
+            detail=f"Email delivery failed: {str(exc)}",
+        )
+
+    return {
+        "message": "Password reset email sent successfully.",
+        "email": user.email,
+    }
 
 
 @router.post("/reset-password")
