@@ -1,58 +1,58 @@
 import os
 import jwt
+from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import User
+from models import User, AuthSession
 
-security = HTTPBearer()
-from models import RevokedToken
+security = HTTPBearer(auto_error=False)
+
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
-    token = credentials.credentials
+    if not credentials or credentials.scheme.lower() != "bearer":
+        raise HTTPException(status_code=401, detail="Authentication required")
 
-    # 1. Check whether token has been revoked
-    revoked = db.query(RevokedToken).filter(
-        RevokedToken.token == token
-    ).first()
-
-    if revoked:
-        raise HTTPException(
-            status_code=401,
-            detail="Token has been revoked"
-        )
-
-    # 2. Validate JWT
     try:
+        secret = os.getenv("JWT_SECRET")
+        if not secret:
+            raise RuntimeError("JWT_SECRET is not configured")
+
         payload = jwt.decode(
-            token,
-            os.getenv("JWT_SECRET"),
-            algorithms=["HS256"]
+            credentials.credentials,
+            secret,
+            algorithms=[os.getenv("JWT_ALGORITHM", "HS256")],
+            options={"require": ["sub", "exp", "sid", "typ"]},
         )
+
+        if payload.get("typ") != "access":
+            raise HTTPException(status_code=401, detail="Invalid access token")
 
         user_id = int(payload["sub"])
-
+        session_id = str(payload["sid"])
+    except HTTPException:
+        raise
     except (jwt.InvalidTokenError, KeyError, ValueError, TypeError):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or expired token"
-        )
+        raise HTTPException(status_code=401, detail="Invalid or expired access token")
 
-    # 3. Find user
-    user = db.query(User).filter(
-        User.id == user_id
+    auth_session = db.query(AuthSession).filter(
+        AuthSession.id == session_id,
+        AuthSession.user_id == user_id,
+        AuthSession.revoked_at.is_(None),
+        AuthSession.expires_at > datetime.now(timezone.utc),
     ).first()
 
+    if not auth_session:
+        raise HTTPException(status_code=401, detail="Session expired or revoked")
+
+    user = db.query(User).filter(User.id == user_id).first()
     if not user:
-        raise HTTPException(
-            status_code=401,
-            detail="User not found"
-        )
+        raise HTTPException(status_code=401, detail="User not found")
 
     return user

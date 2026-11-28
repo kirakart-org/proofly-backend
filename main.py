@@ -10,6 +10,11 @@ from schemas import ProductCreate, ProductUpdate, ProductResponse
 from models import Testimonial
 from models import PageView
 from models import RevokedToken
+from auth_routes import router as auth_router
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from subscription_routes import (
     router as subscription_router,
     webhook_router,
@@ -100,6 +105,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(auth_router)
 app.include_router(subscription_router)
 app.include_router(webhook_router)
 # Create database tables when models are added
