@@ -156,6 +156,11 @@ class BusinessResponse(BusinessCreate):
 
     model_config = {"from_attributes": True}
 
+
+class BusinessCreateResponse(BaseModel):
+    business: BusinessResponse
+    public_url: str
+
 # Add these schemas to schemas.py. Keep your existing UserResponse schema.
 from pydantic import BaseModel, EmailStr, Field, field_validator
 

@@ -58,7 +58,12 @@ from schemas import (
     TestimonialResponse
 )
 from models import Business
-from schemas import BusinessCreate, BusinessUpdate, BusinessResponse
+from schemas import (
+    BusinessCreate,
+    BusinessUpdate,
+    BusinessResponse,
+    BusinessCreateResponse,
+)
 from database import engine, Base, get_db
 from fastapi import HTTPException
 from security import get_current_user
@@ -624,7 +629,7 @@ def delete_enquiry(
     db.commit()
     return {"message": "Enquiry deleted successfully"}
 
-@app.post("/api/v1/business", response_model=BusinessResponse)
+@app.post("/api/v1/business", response_model=BusinessCreateResponse)
 def create_business(
     data: BusinessCreate,
     db: Session = Depends(get_db),
@@ -633,10 +638,6 @@ def create_business(
     existing = db.query(Business).filter(
         Business.username == data.username
     ).first()
-
-    public_url = (
-    f"https://{business.username}.prooflynk.app"
-    )
 
     if existing:
         raise HTTPException(
@@ -652,6 +653,8 @@ def create_business(
     db.add(business)
     db.commit()
     db.refresh(business)
+
+    public_url = f"https://{business.username}.prooflynk.app"
 
     return {
         "business": business,
