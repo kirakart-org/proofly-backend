@@ -8,9 +8,13 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User, AuthSession
+from dotenv import load_dotenv
 
+load_dotenv()  # Load environment variables from .env file
 security = HTTPBearer(auto_error=False)
 
+JWT_SECRET = os.getenv("JWT_SECRET")
+JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
@@ -56,3 +60,21 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="User not found")
 
     return user
+
+from datetime import datetime, timedelta, timezone
+
+
+
+def create_access_token(user_id: int):
+    expire = datetime.now(timezone.utc) + timedelta(days=7)
+
+    payload = {
+        "sub": str(user_id),
+        "exp": expire
+    }
+
+    return jwt.encode(
+        payload,
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM
+    )

@@ -9,6 +9,7 @@ from google.auth.transport import requests
 
 from database import get_db
 from models import User
+from security import create_access_token
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
 
@@ -84,9 +85,17 @@ def google_login(
     # TODO: If this is a new user, create the 30-day trial
     # using your existing trial subscription function.
 
+    access_token = create_access_token(
+    data={"sub": str(user.id)}
+)
+
     return {
         "message": "Google authentication successful",
-        "user_id": user.id,
-        "name": user.name,
-        "email": user.email,
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+        }
     }
