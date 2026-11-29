@@ -1,9 +1,12 @@
 import os
 import json
 import hashlib
+import logging
 
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -24,6 +27,7 @@ from schemas import (
 
 from subscription_service import (
     PLANS,
+    create_trial,
     get_user_subscription,
     subscription_has_access,
 )
@@ -44,6 +48,8 @@ from razorpay_service import (
     resume_razorpay_subscription,
 )
 from subscription_service import get_entitlement
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/v1/subscription",
@@ -217,7 +223,8 @@ def verify_payment(
 
     # Checkout signature is valid.
     # Webhook will confirm the final subscription state.
-    subscription.status = "authenticated"
+    if subscription.status != "active":
+        subscription.status = "authenticated"
 
     db.commit()
     db.refresh(subscription)
@@ -371,9 +378,27 @@ async def razorpay_webhook(
             detail="Invalid Razorpay webhook signature.",
         )
 
-    payload = json.loads(raw_body)
+    try:
+        payload = json.loads(raw_body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid Razorpay webhook payload.",
+        )
 
-    event_type = payload.get("event", "")
+    if not isinstance(payload, dict):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid Razorpay webhook payload.",
+        )
+
+    event_type = payload.get("event")
+    if not isinstance(event_type, str) or not event_type:
+        raise HTTPException(
+            status_code=400,
+            detail="Missing Razorpay webhook event name.",
+        )
+
     event_id = request.headers.get(
         "X-Razorpay-Event-Id"
     )
@@ -384,136 +409,260 @@ async def razorpay_webhook(
             raw_body
         ).hexdigest()
 
-    existing_event = (
-        db.query(RazorpayWebhookEvent)
-        .filter(
-            RazorpayWebhookEvent.event_id == event_id
-        )
-        .first()
-    )
-
-    if existing_event:
-        return {
-            "received": True,
-            "duplicate": True,
-        }
-
-    event_record = RazorpayWebhookEvent(
-        event_id=event_id,
-        event_type=event_type,
-        payload=payload,
-    )
-
-    db.add(event_record)
-
-    entity = (
-        payload.get("payload", {})
-        .get("subscription", {})
-        .get("entity", {})
-    )
+    event_payload = payload.get("payload")
+    if not isinstance(event_payload, dict):
+        event_payload = {}
+    subscription_payload = event_payload.get("subscription")
+    if not isinstance(subscription_payload, dict):
+        subscription_payload = {}
+    entity = subscription_payload.get("entity")
+    if not isinstance(entity, dict):
+        entity = {}
 
     subscription_id = entity.get("id")
+    is_subscription_event = event_type.startswith("subscription.")
+    if is_subscription_event and not isinstance(subscription_id, str):
+        logger.error(
+            "Razorpay webhook processing failed "
+            "event=%s razorpay_subscription_id=%s "
+            "database_subscription_id=%s resulting_status=%s",
+            event_type,
+            None,
+            None,
+            None,
+        )
+        raise HTTPException(
+            status_code=400,
+            detail="Razorpay subscription ID is missing from webhook.",
+        )
+
+    logger.info(
+        "Received Razorpay webhook event=%s "
+        "razorpay_subscription_id=%s",
+        event_type,
+        subscription_id,
+    )
 
     subscription = None
 
-    if subscription_id:
-        subscription = (
-            db.query(Subscription)
+    try:
+        existing_event = (
+            db.query(RazorpayWebhookEvent)
             .filter(
-                Subscription.razorpay_subscription_id
-                == subscription_id
+                RazorpayWebhookEvent.event_id == event_id
             )
             .first()
         )
 
-    if subscription:
-        # Update subscription period when supplied.
-        subscription.current_start = (
-            timestamp_to_datetime(
-                entity.get("current_start")
+        if subscription_id:
+            subscription = (
+                db.query(Subscription)
+                .filter(
+                    Subscription.razorpay_subscription_id
+                    == subscription_id
+                )
+                .first()
             )
-            or subscription.current_start
+
+        if is_subscription_event and not subscription:
+            logger.error(
+                "Razorpay webhook processing failed "
+                "event=%s razorpay_subscription_id=%s "
+                "database_subscription_id=%s resulting_status=%s",
+                event_type,
+                subscription_id,
+                None,
+                None,
+            )
+            raise HTTPException(
+                status_code=404,
+                detail="Subscription referenced by webhook was not found.",
+            )
+
+        if existing_event:
+            logger.info(
+                "Duplicate Razorpay webhook event=%s "
+                "razorpay_subscription_id=%s "
+                "database_subscription_id=%s resulting_status=%s",
+                event_type,
+                subscription_id,
+                subscription.id if subscription else None,
+                subscription.status if subscription else None,
+            )
+            return {
+                "received": True,
+                "duplicate": True,
+            }
+
+        event_record = RazorpayWebhookEvent(
+            event_id=event_id,
+            event_type=event_type,
+            payload=payload,
         )
+        db.add(event_record)
 
-        subscription.current_end = (
-            timestamp_to_datetime(
-                entity.get("current_end")
+        if subscription:
+            # Update subscription period when supplied.
+            subscription.current_start = (
+                timestamp_to_datetime(
+                    entity.get("current_start")
+                )
+                or subscription.current_start
             )
-            or subscription.current_end
+
+            subscription.current_end = (
+                timestamp_to_datetime(
+                    entity.get("current_end")
+                )
+                or subscription.current_end
+            )
+
+            if event_type == "subscription.authenticated":
+                if subscription.status != "active":
+                    subscription.status = "authenticated"
+
+            elif event_type == "subscription.activated":
+                subscription.status = "active"
+
+            elif event_type == "subscription.charged":
+                subscription.status = "active"
+
+            elif event_type == "subscription.pending":
+                subscription.status = "pending"
+
+            elif event_type == "subscription.halted":
+                subscription.status = "past_due"
+
+            elif event_type == "subscription.cancelled":
+                subscription.status = "cancelled"
+                subscription.cancel_at_cycle_end = False
+
+            elif event_type == "subscription.completed":
+                subscription.status = "completed"
+
+            elif event_type == "subscription.paused":
+                subscription.status = "paused"
+
+            elif event_type == "subscription.resumed":
+                subscription.status = "active"
+
+            # Save recurring payment record from charged event.
+            if event_type == "subscription.charged":
+                payment_payload = event_payload.get("payment")
+                if not isinstance(payment_payload, dict):
+                    payment_payload = {}
+                payment_entity = payment_payload.get("entity")
+                if not isinstance(payment_entity, dict):
+                    payment_entity = {}
+
+                payment_id = payment_entity.get("id")
+
+                if payment_id:
+                    existing_payment = (
+                        db.query(SubscriptionPayment)
+                        .filter(
+                            SubscriptionPayment.razorpay_payment_id
+                            == payment_id
+                        )
+                        .first()
+                    )
+
+                    if not existing_payment:
+                        amount_paise = payment_entity.get(
+                            "amount",
+                            0,
+                        )
+
+                        payment = SubscriptionPayment(
+                            user_id=subscription.user_id,
+                            subscription_id=subscription.id,
+                            razorpay_payment_id=payment_id,
+                            amount=amount_paise / 100,
+                            currency=payment_entity.get(
+                                "currency",
+                                "INR",
+                            ),
+                            status=payment_entity.get(
+                                "status",
+                                "captured",
+                            ),
+                        )
+
+                        db.add(payment)
+
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except IntegrityError:
+        db.rollback()
+        duplicate_event = (
+            db.query(RazorpayWebhookEvent)
+            .filter(RazorpayWebhookEvent.event_id == event_id)
+            .first()
         )
-
-        if event_type == "subscription.authenticated":
-            subscription.status = "authenticated"
-
-        elif event_type == "subscription.activated":
-            subscription.status = "active"
-
-        elif event_type == "subscription.charged":
-            subscription.status = "active"
-
-        elif event_type == "subscription.pending":
-            subscription.status = "pending"
-
-        elif event_type == "subscription.halted":
-            subscription.status = "past_due"
-
-        elif event_type == "subscription.cancelled":
-            subscription.status = "cancelled"
-            subscription.cancel_at_cycle_end = False
-
-        elif event_type == "subscription.completed":
-            subscription.status = "completed"
-
-        elif event_type == "subscription.paused":
-            subscription.status = "paused"
-
-        elif event_type == "subscription.resumed":
-            subscription.status = "active"
-
-        # Save recurring payment record from charged event.
-        if event_type == "subscription.charged":
-            payment_entity = (
-                payload.get("payload", {})
-                .get("payment", {})
-                .get("entity", {})
-            )
-
-            payment_id = payment_entity.get("id")
-
-            if payment_id:
-                existing_payment = (
-                    db.query(SubscriptionPayment)
+        if duplicate_event:
+            subscription = None
+            if subscription_id:
+                subscription = (
+                    db.query(Subscription)
                     .filter(
-                        SubscriptionPayment.razorpay_payment_id
-                        == payment_id
+                        Subscription.razorpay_subscription_id
+                        == subscription_id
                     )
                     .first()
                 )
+            logger.info(
+                "Duplicate Razorpay webhook event=%s "
+                "razorpay_subscription_id=%s "
+                "database_subscription_id=%s resulting_status=%s",
+                event_type,
+                subscription_id,
+                subscription.id if subscription else None,
+                subscription.status if subscription else None,
+            )
+            return {
+                "received": True,
+                "duplicate": True,
+            }
+        logger.error(
+            "Razorpay webhook processing failed "
+            "event=%s razorpay_subscription_id=%s "
+            "database_subscription_id=%s resulting_status=%s",
+            event_type,
+            subscription_id,
+            subscription.id if subscription else None,
+            None,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to process Razorpay webhook.",
+        )
+    except Exception:
+        db.rollback()
+        logger.error(
+            "Razorpay webhook processing failed "
+            "event=%s razorpay_subscription_id=%s "
+            "database_subscription_id=%s resulting_status=%s",
+            event_type,
+            subscription_id,
+            subscription.id if subscription else None,
+            None,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to process Razorpay webhook.",
+        )
 
-                if not existing_payment:
-                    amount_paise = payment_entity.get(
-                        "amount",
-                        0,
-                    )
-
-                    payment = SubscriptionPayment(
-                        user_id=subscription.user_id,
-                        subscription_id=subscription.id,
-                        razorpay_payment_id=payment_id,
-                        amount=amount_paise / 100,
-                        currency=payment_entity.get(
-                            "currency",
-                            "INR",
-                        ),
-                        status=payment_entity.get(
-                            "status",
-                            "captured",
-                        ),
-                    )
-
-                    db.add(payment)
-
-    db.commit()
+    logger.info(
+        "Processed Razorpay webhook event=%s "
+        "razorpay_subscription_id=%s "
+        "database_subscription_id=%s resulting_status=%s",
+        event_type,
+        subscription_id,
+        subscription.id if subscription else None,
+        subscription.status if subscription else None,
+    )
 
     return {
         "received": True,
@@ -574,66 +723,56 @@ def start_free_trial(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # Use the actual Subscription model fields: plan_code, trial_start,
+    # and trial_end. Do not use legacy fields such as plan/trial_ends_at.
     existing_trial = (
         db.query(Subscription)
         .filter(
             Subscription.user_id == current_user.id,
-            Subscription.plan == "free_trial",
+            Subscription.plan_code == "free_trial",
         )
         .order_by(Subscription.created_at.desc())
         .first()
     )
 
     if existing_trial:
-        entitlement = get_entitlement(db, current_user.id)
-
-        if not entitlement["has_access"]:
+        has_access = subscription_has_access(existing_trial)
+        if not has_access:
             raise HTTPException(
                 status_code=409,
                 detail="Your free trial has already expired or been used.",
             )
-
         return {
             "message": "Your free trial is already available.",
+            "plan": "free_trial",
             "status": existing_trial.status,
-            "trial_ends_at": existing_trial.trial_ends_at,
-            "has_access": entitlement["has_access"],
+            "trial_started_at": existing_trial.trial_start,
+            "trial_ends_at": existing_trial.trial_end,
+            "has_access": True,
         }
 
     paid_subscription = (
         db.query(Subscription)
         .filter(
             Subscription.user_id == current_user.id,
-            Subscription.plan.in_(["pro", "business"]),
+            Subscription.plan_code.in_(["pro", "business"]),
         )
         .first()
     )
-
     if paid_subscription:
         raise HTTPException(
             status_code=409,
             detail="A paid subscription already exists for this account.",
         )
 
-    trial = ensure_trial_record(db, current_user)
-    db.commit()
-    db.refresh(trial)
-
-    entitlement = get_entitlement(db, current_user.id)
-
-    if not entitlement["has_access"]:
-        raise HTTPException(
-            status_code=409,
-            detail="Your free trial eligibility has expired.",
-        )
-
+    trial = create_trial(db, current_user.id)
     return {
-        "message": "Free trial is available.",
-        "plan": "pro",
+        "message": "Free trial started.",
+        "plan": "free_trial",
         "status": trial.status,
-        "trial_started_at": trial.trial_started_at,
-        "trial_ends_at": trial.trial_ends_at,
-        "has_access": entitlement["has_access"],
+        "trial_started_at": trial.trial_start,
+        "trial_ends_at": trial.trial_end,
+        "has_access": subscription_has_access(trial),
     }
 
 
