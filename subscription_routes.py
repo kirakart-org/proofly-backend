@@ -23,6 +23,12 @@ from schemas import (
     CheckoutRequest,
     VerifyPaymentRequest,
     CancelSubscriptionRequest,
+    CheckoutAbandonRequest,
+)
+from schemas import (
+    CheckoutRequest,
+    VerifyPaymentRequest,
+    CancelSubscriptionRequest,
 )
 
 from subscription_service import (
@@ -144,7 +150,6 @@ def create_checkout(
     )
 
     if current and current.status in (
-        "created",
         "active",
         "authenticated",
         "pending",
@@ -186,6 +191,45 @@ def create_checkout(
         "status": subscription.status,
     }
 
+@router.post("/checkout/abandon")
+def abandon_checkout(
+    data: CheckoutAbandonRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    subscription = (
+        db.query(Subscription)
+        .filter(
+            Subscription.user_id == current_user.id,
+            Subscription.razorpay_subscription_id
+            == data.razorpay_subscription_id,
+        )
+        .first()
+    )
+
+    if not subscription:
+        raise HTTPException(
+            status_code=404,
+            detail="Checkout subscription not found.",
+        )
+
+    # Only abandon checkout if payment has not been authorized.
+    if subscription.status == "created":
+        subscription.status = "abandoned"
+        db.commit()
+
+        return {
+            "success": True,
+            "status": "abandoned",
+            "message": "Checkout was closed. You can try again.",
+        }
+
+    # Do not abandon authenticated or active subscriptions.
+    return {
+        "success": True,
+        "status": subscription.status,
+        "message": "Subscription is already being processed.",
+    }
 
 @router.post("/verify")
 def verify_payment(

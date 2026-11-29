@@ -286,3 +286,9 @@ class PaymentHistoryItem(BaseModel):
     currency: str
     status: str
     created_at: Optional[str] = None
+
+
+from pydantic import BaseModel
+
+class CheckoutAbandonRequest(BaseModel):
+    razorpay_subscription_id: str
