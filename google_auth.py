@@ -61,13 +61,11 @@ def google_login(
         )
 
         if existing_user:
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "This email already has an account. "
-                    "Please log in using your existing method."
-                )
-            )
+            existing_user.google_sub = google_sub
+            existing_user.auth_provider = "google"
+            db.commit()
+            db.refresh(existing_user)
+            user = existing_user
 
         user = User(
             name=name,
