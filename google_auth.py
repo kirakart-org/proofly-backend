@@ -1,8 +1,6 @@
 import os
-from datetime import datetime, timedelta, timezone
-from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -11,13 +9,18 @@ from google.oauth2 import id_token
 from google.auth.transport import requests
 
 from database import get_db
-from models import User, AuthSession
-from security import create_access_token
+from models import User
+from auth_routes import (
+    issue_session,
+    ACCESS_MINUTES,
+    SESSION_HOURS,
+)
+from subscription_service import create_trial
 
 
 router = APIRouter(
     prefix="/api/v1/auth",
-    tags=["Auth"],
+    tags=["Authentication"],
 )
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
@@ -30,15 +33,17 @@ class GoogleLoginRequest(BaseModel):
 @router.post("/google")
 def google_login(
     data: GoogleLoginRequest,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ):
-    # 1. Verify Google token
     if not GOOGLE_CLIENT_ID:
         raise HTTPException(
             status_code=500,
             detail="Google client ID is not configured",
         )
 
+    # Verify the Google ID token
     try:
         google_user = id_token.verify_oauth2_token(
             data.credential,
@@ -51,10 +56,9 @@ def google_login(
             detail="Invalid Google token",
         )
 
-    # 2. Extract Google account details
     google_sub = google_user.get("sub")
-    email = google_user.get("email", "").lower().strip()
-    name = google_user.get("name", "Google User")
+    email = google_user.get("email", "").strip().lower()
+    name = google_user.get("name") or "Google User"
 
     if not google_sub or not email:
         raise HTTPException(
@@ -68,7 +72,9 @@ def google_login(
             detail="Google email is not verified",
         )
 
-    # 3. Find existing Google-linked user
+    is_new_user = False
+
+    # First: find the user already linked to this Google account
     user = (
         db.query(User)
         .filter(User.google_sub == google_sub)
@@ -76,7 +82,7 @@ def google_login(
     )
 
     if not user:
-        # 4. Find existing account by email
+        # Next: find an existing account using the same email
         user = (
             db.query(User)
             .filter(User.email == email)
@@ -84,18 +90,18 @@ def google_login(
         )
 
         if user:
-            # Link Google to the existing account
             if user.google_sub and user.google_sub != google_sub:
                 raise HTTPException(
                     status_code=409,
                     detail="This account is linked to another Google account",
                 )
 
+            # Link Google to the existing email/password account
             user.google_sub = google_sub
             user.auth_provider = "google"
 
         else:
-            # 5. Create a new user only if email doesn't exist
+            # Create a user only when the email does not already exist
             user = User(
                 name=name,
                 email=email,
@@ -103,10 +109,10 @@ def google_login(
                 google_sub=google_sub,
                 auth_provider="google",
             )
-
             db.add(user)
+            is_new_user = True
 
-    # 6. Save user/account linking
+    # Save the user or Google account link
     try:
         db.commit()
         db.refresh(user)
@@ -114,7 +120,7 @@ def google_login(
     except IntegrityError:
         db.rollback()
 
-        # Recheck in case another request created/linked the account
+        # Handle a simultaneous Google login/account creation
         user = (
             db.query(User)
             .filter(User.google_sub == google_sub)
@@ -153,35 +159,27 @@ def google_login(
                 detail="Google account is already linked",
             )
 
-    # 7. Create authentication session
-    session_id = str(uuid4())
+        # This request recovered an existing account, not a new one
+        is_new_user = False
 
-    expires_at = (
-        datetime.now(timezone.utc) + timedelta(days=7)
+    # Create the trial only for a newly created Google user
+    if is_new_user:
+        create_trial(db, user.id)
+
+    # IMPORTANT: use the same session system as email/password login
+    access_token = issue_session(
+        user=user,
+        request=request,
+        response=response,
+        db=db,
     )
 
-    auth_session = AuthSession(
-        id=session_id,
-        user_id=user.id,
-        expires_at=expires_at,
-    )
-
-    db.add(auth_session)
-    db.commit()
-
-    # 8. Generate access token with required claims
-    access_token = create_access_token(
-        user_id=user.id,
-        session_id=session_id,
-        expires_at=expires_at,
-    )
-
-    # 9. Return response
     return {
         "message": "Google authentication successful",
         "access_token": access_token,
         "token_type": "bearer",
-        "user_id": user.id,
+        "expires_in": ACCESS_MINUTES * 60,
+        "session_expires_in": SESSION_HOURS * 60 * 60,
         "user": {
             "id": user.id,
             "name": user.name,
