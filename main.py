@@ -90,6 +90,9 @@ from sqlalchemy import func
 
 from models import Subscription
 from subscription_service import PLANS, get_user_subscription
+from google_auth import router as google_auth_router
+
+
 security = HTTPBearer()
 app = FastAPI(
     title="Proofly API",
@@ -115,6 +118,7 @@ app.include_router(
     subscription_router,
     prefix="/api/v1/subscription"
 )
+app.include_router(google_auth_router)
 app.include_router(webhook_router)
 # Create database tables when models are added
 Base.metadata.create_all(bind=engine)

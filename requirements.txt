@@ -8,5 +8,6 @@ PyJWT
 cloudinary
 python-multipart
 pydantic[email]
-requests
 resend
+google-auth
+requests

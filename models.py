@@ -126,6 +126,7 @@ class PageView(Base):
 
 from sqlalchemy import DateTime
 from sqlalchemy.sql import func
+from sqlalchemy import Column, String
 
 
 class User(Base):
@@ -134,13 +135,19 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(150), nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
-    hashed_password = Column(String(255), nullable=False)
+
+    # Required for email/password users, optional for Google users
+    hashed_password = Column(String(255), nullable=True)
+
+    google_sub = Column(String(255), unique=True, nullable=True, index=True)
+    auth_provider = Column(String(30), nullable=False, default="email")
 
     created_at = Column(
         DateTime(timezone=True),
         server_default=func.now()
     )
 
+    
 from sqlalchemy import Column, Integer, String, DateTime, func
 
 class RevokedToken(Base):
