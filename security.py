@@ -9,6 +9,16 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import User, AuthSession
 from dotenv import load_dotenv
+import os
+import jwt
+
+from datetime import datetime, timedelta, timezone
+from dotenv import load_dotenv
+
+load_dotenv()
+
+JWT_SECRET = os.getenv("JWT_SECRET")
+JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 
 load_dotenv()  # Load environment variables from .env file
 security = HTTPBearer(auto_error=False)
@@ -61,20 +71,22 @@ def get_current_user(
 
     return user
 
-from datetime import datetime, timedelta, timezone
 
 
-
-def create_access_token(user_id: int):
-    expire = datetime.now(timezone.utc) + timedelta(days=7)
-
+def create_access_token(
+    user_id: int,
+    session_id: str,
+    expires_at: datetime,
+):
     payload = {
         "sub": str(user_id),
-        "exp": expire
+        "sid": str(session_id),
+        "typ": "access",
+        "exp": expires_at,
     }
 
     return jwt.encode(
         payload,
         JWT_SECRET,
-        algorithm=JWT_ALGORITHM
+        algorithm=JWT_ALGORITHM,
     )

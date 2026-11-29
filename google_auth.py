@@ -1,4 +1,6 @@
 import os
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -9,7 +11,7 @@ from google.oauth2 import id_token
 from google.auth.transport import requests
 
 from database import get_db
-from models import User
+from models import User, AuthSession
 from security import create_access_token
 
 
@@ -30,7 +32,7 @@ def google_login(
     data: GoogleLoginRequest,
     db: Session = Depends(get_db),
 ):
-    # 1. Verify Google credential
+    # 1. Verify Google token
     if not GOOGLE_CLIENT_ID:
         raise HTTPException(
             status_code=500,
@@ -49,7 +51,7 @@ def google_login(
             detail="Invalid Google token",
         )
 
-    # 2. Get verified Google user information
+    # 2. Extract Google account details
     google_sub = google_user.get("sub")
     email = google_user.get("email", "").lower().strip()
     name = google_user.get("name", "Google User")
@@ -66,9 +68,7 @@ def google_login(
             detail="Google email is not verified",
         )
 
-    is_new_user = False
-
-    # 3. Check whether this Google account is already linked
+    # 3. Find existing Google-linked user
     user = (
         db.query(User)
         .filter(User.google_sub == google_sub)
@@ -76,7 +76,7 @@ def google_login(
     )
 
     if not user:
-        # 4. Check whether this email already exists
+        # 4. Find existing account by email
         user = (
             db.query(User)
             .filter(User.email == email)
@@ -84,18 +84,18 @@ def google_login(
         )
 
         if user:
-            # Existing account: link Google to it
+            # Link Google to the existing account
             if user.google_sub and user.google_sub != google_sub:
                 raise HTTPException(
                     status_code=409,
-                    detail="This account is already linked to another Google account",
+                    detail="This account is linked to another Google account",
                 )
 
             user.google_sub = google_sub
             user.auth_provider = "google"
 
         else:
-            # 5. Create a new account only when email doesn't exist
+            # 5. Create a new user only if email doesn't exist
             user = User(
                 name=name,
                 email=email,
@@ -105,9 +105,8 @@ def google_login(
             )
 
             db.add(user)
-            is_new_user = True
 
-    # 6. Save user or Google account link
+    # 6. Save user/account linking
     try:
         db.commit()
         db.refresh(user)
@@ -115,7 +114,7 @@ def google_login(
     except IntegrityError:
         db.rollback()
 
-        # Handle possible concurrent signup/login request
+        # Recheck in case another request created/linked the account
         user = (
             db.query(User)
             .filter(User.google_sub == google_sub)
@@ -138,7 +137,7 @@ def google_login(
         if user.google_sub and user.google_sub != google_sub:
             raise HTTPException(
                 status_code=409,
-                detail="This account is already linked to another Google account",
+                detail="This account is linked to another Google account",
             )
 
         user.google_sub = google_sub
@@ -154,10 +153,30 @@ def google_login(
                 detail="Google account is already linked",
             )
 
-    # 7. Generate JWT using your existing function
-    access_token = create_access_token(user.id)
+    # 7. Create authentication session
+    session_id = str(uuid4())
 
-    # 8. Return token and user information to frontend
+    expires_at = (
+        datetime.now(timezone.utc) + timedelta(days=7)
+    )
+
+    auth_session = AuthSession(
+        id=session_id,
+        user_id=user.id,
+        expires_at=expires_at,
+    )
+
+    db.add(auth_session)
+    db.commit()
+
+    # 8. Generate access token with required claims
+    access_token = create_access_token(
+        user_id=user.id,
+        session_id=session_id,
+        expires_at=expires_at,
+    )
+
+    # 9. Return response
     return {
         "message": "Google authentication successful",
         "access_token": access_token,
