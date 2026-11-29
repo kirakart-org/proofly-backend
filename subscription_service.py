@@ -40,13 +40,46 @@ def utc_now():
 
 
 def get_user_subscription(db: Session, user_id: int):
+    now = utc_now()
+
+    # First: active paid subscription
+    active_paid = (
+        db.query(Subscription)
+        .filter(
+            Subscription.user_id == user_id,
+            Subscription.plan_code.in_(["pro", "business"]),
+            Subscription.status == "active",
+        )
+        .order_by(Subscription.created_at.desc())
+        .first()
+    )
+
+    if active_paid:
+        return active_paid
+
+    # Second: valid free trial
+    valid_trial = (
+        db.query(Subscription)
+        .filter(
+            Subscription.user_id == user_id,
+            Subscription.plan_code == "free_trial",
+            Subscription.status == "trialing",
+            Subscription.trial_end > now,
+        )
+        .order_by(Subscription.created_at.desc())
+        .first()
+    )
+
+    if valid_trial:
+        return valid_trial
+
+    # Otherwise: latest subscription, including expired or pending
     return (
         db.query(Subscription)
         .filter(Subscription.user_id == user_id)
         .order_by(Subscription.created_at.desc())
         .first()
     )
-
 
 def create_trial(db: Session, user_id: int):
     now = utc_now()
