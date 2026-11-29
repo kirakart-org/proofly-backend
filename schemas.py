@@ -1,6 +1,8 @@
 from pydantic import BaseModel
 from typing import Optional
 
+from typing import Optional, Literal
+from pydantic import BaseModel
 
 class PortfolioCreate(BaseModel):
     title: str
@@ -39,9 +41,19 @@ class ProductCreate(BaseModel):
     description: Optional[str] = None
     category: Optional[str] = None
     price: Optional[float] = None
+
+    currency: Literal[
+        "INR",
+        "USD",
+        "AED",
+        "GBP",
+        "EUR",
+        "SGD",
+        "LKR"
+    ] = "INR"
+
     image_url: Optional[str] = None
     contact_url: Optional[str] = None
-
 
 class ProductUpdate(BaseModel):
     name: Optional[str] = None
@@ -50,6 +62,9 @@ class ProductUpdate(BaseModel):
     price: Optional[float] = None
     image_url: Optional[str] = None
     contact_url: Optional[str] = None
+    currency: Optional[
+        Literal["INR", "USD", "AED", "GBP", "EUR", "SGD", "LKR"]
+    ] = None
     is_visible: Optional[bool] = None
 
 

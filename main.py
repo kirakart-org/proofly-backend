@@ -424,11 +424,18 @@ def update_product(
         db, Product, product_id, current_user.id
     )
 
-    for key, value in data.model_dump(exclude_unset=True).items():
+    update_data = data.model_dump(exclude_unset=True)
+
+    for key, value in update_data.items():
+        # Don't overwrite currency with null
+        if key == "currency" and value is None:
+            continue
+
         setattr(product, key, value)
 
     db.commit()
     db.refresh(product)
+
     return product
 
 

@@ -44,7 +44,10 @@ class Product(Base):
     name = Column(String(150), nullable=False)
     description = Column(Text, nullable=True)
     category = Column(String(100), nullable=True)
+
     price = Column(Float, nullable=True)
+    currency = Column(String(3), nullable=False, default="INR")
+
     image_url = Column(String(500), nullable=True)
     contact_url = Column(String(500), nullable=True)
 
