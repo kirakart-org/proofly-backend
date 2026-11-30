@@ -85,6 +85,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from subscription_service import create_trial
 from subscription_service import require_subscription_access
 from subscription_service import require_subscription_access
+from feedback_routes import router as feedback_router
 from fastapi import HTTPException
 from sqlalchemy import func
 
@@ -120,6 +121,7 @@ app.include_router(
 )
 app.include_router(google_auth_router)
 app.include_router(webhook_router)
+app.include_router(feedback_router)
 # Create database tables when models are added
 Base.metadata.create_all(bind=engine)
 password_hash = PasswordHash.recommended()

@@ -11,3 +11,4 @@ pydantic[email]
 resend
 google-auth
 requests
+email-validator

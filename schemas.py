@@ -307,3 +307,46 @@ from pydantic import BaseModel
 
 class CheckoutAbandonRequest(BaseModel):
     razorpay_subscription_id: str
+
+
+
+from typing import Literal
+from pydantic import BaseModel, Field, EmailStr, model_validator
+
+
+class FeedbackCreate(BaseModel):
+    category: Literal[
+        "feature_request",
+        "bug_report",
+        "improvement",
+        "user_experience",
+        "other",
+    ]
+
+    rating: int | None = Field(default=None, ge=1, le=5)
+
+    message: str = Field(min_length=1, max_length=1000)
+
+    email: EmailStr | None = None
+
+    contact_permission: bool = False
+
+    @model_validator(mode="after")
+    def validate_contact_permission(self):
+        if self.contact_permission and not self.email:
+            raise ValueError(
+                "Email is required if you agree to be contacted"
+            )
+
+        self.message = self.message.strip()
+
+        if not self.message:
+            raise ValueError("Feedback message cannot be empty")
+
+        return self
+
+
+class FeedbackResponse(BaseModel):
+    id: int
+    message: str
+    status: str
