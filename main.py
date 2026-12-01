@@ -12,7 +12,7 @@ from models import PageView
 from models import RevokedToken
 from auth_routes import router as auth_router
 from dotenv import load_dotenv
-
+from datetime import datetime, timezone
 load_dotenv()
 
 from subscription_routes import (
@@ -92,7 +92,7 @@ from sqlalchemy import func
 from models import Subscription
 from subscription_service import PLANS, get_user_subscription
 from google_auth import router as google_auth_router
-
+from referral_routes import router as referral_router
 
 security = HTTPBearer()
 app = FastAPI(
@@ -122,6 +122,7 @@ app.include_router(
 app.include_router(google_auth_router)
 app.include_router(webhook_router)
 app.include_router(feedback_router)
+app.include_router(referral_router)
 # Create database tables when models are added
 Base.metadata.create_all(bind=engine)
 password_hash = PasswordHash.recommended()
@@ -1005,4 +1006,3 @@ def get_owned_item(
     )
 
     return item
-

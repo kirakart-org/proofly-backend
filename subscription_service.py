@@ -104,22 +104,24 @@ def subscription_has_access(subscription):
         return False
 
     now = utc_now()
+    bonus_days = max(
+        0,
+        int(getattr(subscription, "referral_bonus_days", 0) or 0),
+    )
+    bonus = timedelta(days=bonus_days)
 
-    # Free trial is valid until trial_end.
     if subscription.status == "trialing":
         return (
             subscription.trial_end is not None
-            and subscription.trial_end > now
+            and subscription.trial_end + bonus > now
         )
 
-    # Paid subscription is active.
     if subscription.status == "active":
         if subscription.current_end is None:
             return True
 
-        return subscription.current_end > now
+        return subscription.current_end + bonus > now
 
-    # Optional grace period for a failed renewal.
     if subscription.status == "past_due":
         if subscription.current_end is None:
             return False
@@ -127,6 +129,7 @@ def subscription_has_access(subscription):
         grace_end = (
             subscription.current_end
             + timedelta(days=GRACE_DAYS)
+            + bonus
         )
 
         return grace_end > now

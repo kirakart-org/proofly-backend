@@ -1,6 +1,8 @@
 from sqlalchemy import Column, Integer, String, Text, Boolean
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import relationship
+# models.py imports
+from sqlalchemy import UniqueConstraint
 from sqlalchemy import (
     Column,
     Integer,
@@ -107,6 +109,7 @@ class Business(Base):
     theme = Column(String(50), default="violet")
 
     is_published = Column(Boolean, default=False)
+    published_at = Column(DateTime(timezone=True), nullable=True)
 
 from sqlalchemy import DateTime
 from sqlalchemy.sql import func
@@ -135,6 +138,7 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(150), nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
+    referral_code = Column(String(20), unique=True, nullable=True, index=True)
 
     # Required for email/password users, optional for Google users
     hashed_password = Column(String(255), nullable=True)
@@ -174,6 +178,7 @@ class Subscription(Base):
 
     plan_code = Column(String(30), nullable=False)
     status = Column(String(30), nullable=False, default="trialing")
+    referral_bonus_days = Column(Integer, nullable=False, default=0)
 
     razorpay_subscription_id = Column(
         String(100),
@@ -321,4 +326,71 @@ class Feedback(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+
+class Referral(Base):
+    __tablename__ = "referrals"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    referrer_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    referred_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    business_id = Column(
+        Integer,
+        ForeignKey("businesses.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    status = Column(String(20), nullable=False, default="pending")
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    qualified_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class ReferralReward(Base):
+    __tablename__ = "referral_rewards"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    milestone_count = Column(Integer, nullable=False)
+    reward_days = Column(Integer, nullable=False, default=30)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "milestone_count",
+            name="uq_referral_reward_milestone",
+        ),
     )

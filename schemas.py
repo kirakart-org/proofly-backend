@@ -184,6 +184,7 @@ class RegisterRequest(BaseModel):
     name: str = Field(min_length=2, max_length=150)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+    referral_code: str | None = None
 
     @field_validator("name")
     @classmethod
@@ -206,6 +207,14 @@ class RegisterRequest(BaseModel):
         if len(value) < 8:
             raise ValueError("Password must be at least 8 characters")
         return value
+
+    @field_validator("referral_code")
+    @classmethod
+    def normalize_referral_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        code = value.strip().upper()
+        return code or None
 
 
 class LoginRequest(BaseModel):

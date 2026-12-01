@@ -24,7 +24,10 @@ from schemas import (
 )
 from security import get_current_user, security
 from subscription_service import create_trial
-
+from referral_service import (
+    get_or_create_referral_code,
+    attach_referral,
+)
 router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 password_hash = PasswordHash.recommended()
 logger = logging.getLogger(__name__)
@@ -187,7 +190,7 @@ def revoke_user_sessions(db: Session, user_id: int, except_session_id: str = Non
 def register(data: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     email = str(data.email).strip().lower()
     if db.query(User.id).filter(User.email == email).first():
-        raise HTTPException(status_code=409, detail="Unable to register with those details")
+        raise HTTPException(status_code=409, detail="Email already registered")
 
     user = User(
         name=data.name.strip(),
@@ -196,11 +199,28 @@ def register(data: RegisterRequest, request: Request, response: Response, db: Se
     )
     try:
         db.add(user)
+        # Keep user creation + referral attribution in one transaction.
+        db.flush()
+        get_or_create_referral_code(db, user, commit=False)
+        attach_referral(db, user, data.referral_code, commit=False)
         db.commit()
         db.refresh(user)
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Unable to register with those details")
+        logger.exception("Registration integrity error for email=%s", email)
+        if db.query(User.id).filter(User.email == email).first():
+            raise HTTPException(status_code=409, detail="Email already registered")
+        raise HTTPException(
+            status_code=409,
+            detail=f"Unable to register with those details: {getattr(exc, 'orig', exc)}",
+        )
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Registration failed for email=%s", email)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Registration failed: {exc}",
+        )
 
     # Trial creation is preserved from your existing signup flow.
     create_trial(db, user.id)
