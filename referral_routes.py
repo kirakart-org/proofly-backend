@@ -46,7 +46,7 @@ def get_my_referrals(
     return {
         "referral_code": code,
         "referral_link": (
-            f"http://localhost:5173/register?ref={code}"
+            f"https://prooflynk.app/register?ref={code}"
         ),
         "invited_count": len(referrals),
         "qualified_count": qualified_count,
