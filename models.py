@@ -394,3 +394,45 @@ class ReferralReward(Base):
             name="uq_referral_reward_milestone",
         ),
     )
+
+
+class Service(Base):
+    __tablename__ = "services"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    business_id = Column(
+        Integer,
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    type = Column(
+        String(20),
+        nullable=False,
+        default="service",
+    )
+
+    name = Column(String(150), nullable=False)
+    description = Column(Text, nullable=True)
+
+    price = Column(Numeric(12, 2), nullable=False, default=0)
+    currency = Column(String(3), nullable=False, default="INR")
+
+    image_url = Column(String(500), nullable=True)
+
+    is_visible = Column(Boolean, nullable=False, default=True)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )

@@ -359,3 +359,65 @@ class FeedbackResponse(BaseModel):
     id: int
     message: str
     status: str
+
+from pydantic import BaseModel, Field, ConfigDict
+from typing import Optional, Literal
+from decimal import Decimal
+
+
+class ServiceCreate(BaseModel):
+    business_id: int
+
+    type: Literal["service", "product"] = "service"
+
+    name: str = Field(
+        min_length=2,
+        max_length=150,
+    )
+
+    description: Optional[str] = None
+
+    price: Decimal = Field(
+        ge=0,
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    currency: Literal[
+        "INR",
+        "USD",
+        "AED",
+        "GBP",
+        "EUR",
+        "SGD",
+        "LKR",
+    ] = "INR"
+
+    image_url: Optional[str] = None
+
+
+class ServiceUpdate(BaseModel):
+    type: Optional[Literal["service", "product"]] = None
+
+    name: Optional[str] = Field(
+        default=None,
+        min_length=2,
+        max_length=150,
+    )
+
+    description: Optional[str] = None
+    price: Optional[Decimal] = Field(default=None, ge=0)
+
+    currency: Optional[
+        Literal["INR", "USD", "AED", "GBP", "EUR", "SGD", "LKR"]
+    ] = None
+
+    image_url: Optional[str] = None
+    is_visible: Optional[bool] = None
+
+
+class ServiceResponse(ServiceCreate):
+    id: int
+    is_visible: bool
+
+    model_config = ConfigDict(from_attributes=True)

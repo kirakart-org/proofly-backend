@@ -50,6 +50,8 @@ from sqlalchemy.orm import Session
 from models import User
 from schemas import RegisterRequest, LoginRequest, UserResponse
 from models import Business, PortfolioProject, Product, Testimonial
+from services import router as services_router
+
 
 from schemas import (
     BusinessResponse,
@@ -123,6 +125,7 @@ app.include_router(google_auth_router)
 app.include_router(webhook_router)
 app.include_router(feedback_router)
 app.include_router(referral_router)
+app.include_router(services_router)
 # Create database tables when models are added
 Base.metadata.create_all(bind=engine)
 password_hash = PasswordHash.recommended()
