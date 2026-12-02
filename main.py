@@ -49,7 +49,7 @@ from sqlalchemy.orm import Session
 
 from models import User
 from schemas import RegisterRequest, LoginRequest, UserResponse
-from models import Business, PortfolioProject, Product, Testimonial
+from models import Business, PortfolioProject, Product, Testimonial, Service
 from services import router as services_router
 
 
@@ -57,7 +57,8 @@ from schemas import (
     BusinessResponse,
     PortfolioResponse,
     ProductResponse,
-    TestimonialResponse
+    TestimonialResponse,
+    ServiceResponse,
 )
 from models import Business
 from schemas import (
@@ -789,6 +790,11 @@ def get_public_page(
         Product.is_visible == True
     ).all()
 
+    services = db.query(Service).filter(
+        Service.business_id == business.id,
+        Service.is_visible == True
+    ).all()
+
     testimonials = db.query(Testimonial).filter(
         Testimonial.business_id == business.id,
         Testimonial.is_visible == True
@@ -803,6 +809,10 @@ def get_public_page(
         "products": [
             ProductResponse.model_validate(item)
             for item in products
+        ],
+        "services": [
+            ServiceResponse.model_validate(item)
+            for item in services
         ],
         "testimonials": [
             TestimonialResponse.model_validate(item)
