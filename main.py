@@ -52,7 +52,7 @@ from schemas import RegisterRequest, LoginRequest, UserResponse
 from models import Business, PortfolioProject, Product, Testimonial, Service
 from services import router as services_router
 
-
+ 
 from schemas import (
     BusinessResponse,
     PortfolioResponse,
@@ -856,6 +856,10 @@ def get_dashboard(
         Product.business_id == business_id
     ).scalar()
 
+    service_count = db.query(func.count(Service.id)).filter(
+        Service.business_id == business_id
+    ).scalar()
+
     testimonial_count = db.query(func.count(Testimonial.id)).filter(
         Testimonial.business_id == business_id
     ).scalar()
@@ -874,6 +878,7 @@ def get_dashboard(
         "is_published": business.is_published,
         "total_portfolio": portfolio_count,
         "total_products": product_count,
+        "total_services": service_count,
         "total_testimonials": testimonial_count,
         "total_enquiries": enquiry_count,
         "total_page_views": page_view_count
