@@ -23,7 +23,12 @@ class PortfolioProject(Base):
     __tablename__ = "portfolio_projects"
 
     id = Column(Integer, primary_key=True, index=True)
-    business_id = Column(Integer, nullable=False, index=True)
+    business_id = Column(
+        Integer,
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
     title = Column(String(150), nullable=False)
     description = Column(Text, nullable=True)
@@ -41,7 +46,12 @@ class Product(Base):
     __tablename__ = "products"
 
     id = Column(Integer, primary_key=True, index=True)
-    business_id = Column(Integer, nullable=False, index=True)
+    business_id = Column(
+        Integer,
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
     name = Column(String(150), nullable=False)
     description = Column(Text, nullable=True)
@@ -60,7 +70,12 @@ class Testimonial(Base):
     __tablename__ = "testimonials"
 
     id = Column(Integer, primary_key=True, index=True)
-    business_id = Column(Integer, nullable=False, index=True)
+    business_id = Column(
+        Integer,
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
     customer_name = Column(String(150), nullable=False)
     feedback = Column(Text, nullable=False)
@@ -73,7 +88,12 @@ class Enquiry(Base):
     __tablename__ = "enquiries"
 
     id = Column(Integer, primary_key=True, index=True)
-    business_id = Column(Integer, nullable=False, index=True)
+    business_id = Column(
+        Integer,
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
     name = Column(String(150), nullable=False)
     email = Column(String(255), nullable=False)
@@ -90,7 +110,13 @@ class Business(Base):
     __tablename__ = "businesses"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer,ForeignKey("users.id"),nullable=True,index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
 
     name = Column(String(150), nullable=False)
     username = Column(String(100), unique=True, index=True, nullable=False)
@@ -111,6 +137,10 @@ class Business(Base):
     is_published = Column(Boolean, default=False)
     published_at = Column(DateTime(timezone=True), nullable=True)
 
+    # Relationship with User
+    user = relationship("User", back_populates="businesses")
+
+
 from sqlalchemy import DateTime
 from sqlalchemy.sql import func
 
@@ -119,7 +149,12 @@ class PageView(Base):
     __tablename__ = "page_views"
 
     id = Column(Integer, primary_key=True, index=True)
-    business_id = Column(Integer, nullable=False, index=True)
+    business_id = Column(
+        Integer,
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
     viewed_at = Column(
         DateTime(timezone=True),
@@ -140,9 +175,7 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     referral_code = Column(String(20), unique=True, nullable=True, index=True)
 
-    # Required for email/password users, optional for Google users
     hashed_password = Column(String(255), nullable=True)
-
     google_sub = Column(String(255), unique=True, nullable=True, index=True)
     auth_provider = Column(String(30), nullable=False, default="email")
 
@@ -151,6 +184,12 @@ class User(Base):
         server_default=func.now()
     )
 
+    # One user can own multiple businesses
+    businesses = relationship(
+        "Business",
+        back_populates="user",
+        cascade="all, delete-orphan"
+    )
     
 from sqlalchemy import Column, Integer, String, DateTime, func
 

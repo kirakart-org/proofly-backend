@@ -820,6 +820,32 @@ def get_public_page(
         ]
     }
 
+from fastapi import Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from models import Business, User
+from database import get_db
+from security import get_current_user
+
+@app.get("/api/v1/businesses/list")
+def get_business_list(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    businesses = (
+        db.query(Business)
+        .filter(Business.user_id == current_user.id)
+        .all()
+    )
+
+    return {
+        "success": True,
+        "total": len(businesses),
+        "businesses": businesses
+    }
+
+
+
 from sqlalchemy import func
 from models import (
     Business,
