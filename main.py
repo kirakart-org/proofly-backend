@@ -13,6 +13,7 @@ from models import RevokedToken
 from auth_routes import router as auth_router
 from dotenv import load_dotenv
 from datetime import datetime, timezone
+from ai_credit_routes import router as ai_credit_router
 load_dotenv()
 
 from subscription_routes import (
@@ -86,7 +87,11 @@ from cloudinary_service import upload_image
 from security import get_current_user
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from subscription_service import create_trial
-from subscription_service import require_subscription_access
+from subscription_service import (
+    require_subscription_access,
+    get_entitlement,
+)
+from models import AICreditWallet
 from subscription_service import require_subscription_access
 from feedback_routes import router as feedback_router
 from fastapi import HTTPException
@@ -127,6 +132,7 @@ app.include_router(webhook_router)
 app.include_router(feedback_router)
 app.include_router(referral_router)
 app.include_router(services_router)
+app.include_router(ai_credit_router)
 # Create database tables when models are added
 Base.metadata.create_all(bind=engine)
 password_hash = PasswordHash.recommended()
@@ -650,12 +656,47 @@ def delete_enquiry(
     db.commit()
     return {"message": "Enquiry deleted successfully"}
 
+
 @app.post("/api/v1/business", response_model=BusinessCreateResponse)
 def create_business(
     data: BusinessCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    # 1. Check subscription access
+    require_subscription_access(db, current_user.id)
+
+    # 2. Get subscription plan limits
+    entitlement = get_entitlement(db, current_user.id)
+    business_limit = entitlement["limits"]["businesses"]
+
+    # 3. Count existing businesses for this user
+    current_count = (
+        db.query(func.count(Business.id))
+        .filter(Business.user_id == current_user.id)
+        .scalar()
+    )
+
+    # 4. Enforce business creation limit
+    if business_limit is not None and current_count >= business_limit:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "BUSINESS_LIMIT_REACHED",
+                "message": (
+                    f"Your {entitlement['plan']} plan allows "
+                    f"up to {business_limit} businesses."
+                ),
+                "limit": business_limit,
+                "current": current_count,
+                "upgrade_plan": (
+                    "pro" if entitlement["plan"] == "free_trial"
+                    else "business"
+                ),
+            },
+        )
+
+    # 5. Check username availability
     existing = db.query(Business).filter(
         Business.username == data.username
     ).first()
@@ -666,6 +707,7 @@ def create_business(
             detail="Username already taken"
         )
 
+    # 6. Create business
     business = Business(
         **data.model_dump(),
         user_id=current_user.id
@@ -681,6 +723,7 @@ def create_business(
         "business": business,
         "public_url": public_url,
     }
+
 @app.get("/api/v1/business/me")
 def get_my_business(
     db: Session = Depends(get_db),
@@ -928,6 +971,8 @@ def create_access_token(user_id: int):
     )
 
 
+
+
 @app.post("/api/v1/auth/register")
 def register(
     data: RegisterRequest,
@@ -943,24 +988,44 @@ def register(
             detail="Email already registered"
         )
 
-    user = User(
-        name=data.name,
-        email=data.email,
-        hashed_password=password_hash.hash(data.password)
-    )
+    try:
+        user = User(
+            name=data.name,
+            email=data.email,
+            hashed_password=password_hash.hash(data.password)
+        )
 
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    create_trial(db, user.id)
+        db.add(user)
+        db.flush()
 
-    token = create_access_token(user.id)
+        # Create free trial
+        trial = create_trial(db, user.id)
 
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "user": UserResponse.model_validate(user)
-    }
+        # Create AI wallet
+        wallet = AICreditWallet(
+            user_id=user.id,
+            monthly_credits_balance=100,
+            purchased_credits_balance=0,
+            monthly_credit_allowance=100,
+            billing_period_start=trial.trial_start,
+            billing_period_end=trial.trial_end,
+        )
+
+        db.add(wallet)
+        db.commit()
+        db.refresh(user)
+
+        token = create_access_token(user.id)
+
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "user": UserResponse.model_validate(user)
+        }
+
+    except Exception:
+        db.rollback()
+        raise
 
 
 @app.post("/api/v1/auth/login")
@@ -1050,3 +1115,4 @@ def get_owned_item(
     )
 
     return item
+

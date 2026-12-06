@@ -28,6 +28,7 @@ from referral_service import (
     get_or_create_referral_code,
     attach_referral,
 )
+from models import User, AuthSession, AuthActionToken, AICreditWallet
 router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 password_hash = PasswordHash.recommended()
 logger = logging.getLogger(__name__)
@@ -186,45 +187,141 @@ def revoke_user_sessions(db: Session, user_id: int, except_session_id: str = Non
     query.update({AuthSession.revoked_at: utcnow()}, synchronize_session=False)
 
 
-@router.post("/register")
-def register(data: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)):
-    email = str(data.email).strip().lower()
-    if db.query(User.id).filter(User.email == email).first():
-        raise HTTPException(status_code=409, detail="Email already registered")
 
+@router.post("/register")
+def register(
+    data: RegisterRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db)
+):
+    email = str(data.email).strip().lower()
+
+    # 1. Check whether the email already exists
+    if db.query(User.id).filter(User.email == email).first():
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered"
+        )
+
+    # 2. Create user
     user = User(
         name=data.name.strip(),
         email=email,
         hashed_password=password_hash.hash(data.password),
     )
+
     try:
         db.add(user)
-        # Keep user creation + referral attribution in one transaction.
         db.flush()
-        get_or_create_referral_code(db, user, commit=False)
-        attach_referral(db, user, data.referral_code, commit=False)
+
+        # 3. Generate referral code
+        get_or_create_referral_code(
+            db,
+            user,
+            commit=False
+        )
+
+        # 4. Attach referral if provided
+        attach_referral(
+            db,
+            user,
+            data.referral_code,
+            commit=False
+        )
+
+        # Save user and referral information
         db.commit()
         db.refresh(user)
+
     except IntegrityError as exc:
         db.rollback()
-        logger.exception("Registration integrity error for email=%s", email)
+
+        logger.exception(
+            "Registration integrity error for email=%s",
+            email
+        )
+
         if db.query(User.id).filter(User.email == email).first():
-            raise HTTPException(status_code=409, detail="Email already registered")
+            raise HTTPException(
+                status_code=409,
+                detail="Email already registered"
+            )
+
         raise HTTPException(
             status_code=409,
             detail=f"Unable to register with those details: {getattr(exc, 'orig', exc)}",
         )
+
     except Exception as exc:
         db.rollback()
-        logger.exception("Registration failed for email=%s", email)
+
+        logger.exception(
+            "Registration failed for email=%s",
+            email
+        )
+
         raise HTTPException(
             status_code=500,
             detail=f"Registration failed: {exc}",
         )
 
-    # Trial creation is preserved from your existing signup flow.
-    create_trial(db, user.id)
-    access_token = issue_session(user, request, response, db)
+    # 5. Create 30-day free trial
+    try:
+        trial = create_trial(db, user.id)
+
+    except Exception as exc:
+        db.rollback()
+
+        logger.exception(
+            "Trial creation failed for user_id=%s",
+            user.id
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="User created, but trial creation failed."
+        )
+
+    # 6. Create AI credit wallet
+    try:
+        existing_wallet = db.query(AICreditWallet).filter(
+            AICreditWallet.user_id == user.id
+        ).first()
+
+        if not existing_wallet:
+            wallet = AICreditWallet(
+                user_id=user.id,
+                monthly_credits_balance=100,
+                purchased_credits_balance=0,
+                monthly_credit_allowance=100,
+            )
+
+            db.add(wallet)
+            db.commit()
+
+    except Exception as exc:
+        db.rollback()
+
+        logger.exception(
+            "AI wallet creation failed for user_id=%s",
+            user.id
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="User created, but AI wallet creation failed."
+        )
+
+    # 7. Create authentication session
+    access_token = issue_session(
+        user,
+        request,
+        response,
+        db
+    )
+
+    # 8. Return registration response
     return {
         "access_token": access_token,
         "token_type": "bearer",
@@ -232,6 +329,7 @@ def register(data: RegisterRequest, request: Request, response: Response, db: Se
         "session_expires_in": SESSION_HOURS * 60 * 60,
         "user": UserResponse.model_validate(user),
     }
+
 
 
 @router.post("/login")

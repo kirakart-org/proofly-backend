@@ -421,3 +421,31 @@ class ServiceResponse(ServiceCreate):
     is_visible: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+
+from pydantic import BaseModel, Field
+
+
+class AICreditDeductRequest(BaseModel):
+    credits: int = Field(gt=0)
+    description: str = Field(
+        default="AI credit usage",
+        max_length=255
+    )
+    reference_id: str | None = Field(
+        default=None,
+        max_length=150
+    )
+    idempotency_key: str = Field(
+        min_length=1,
+        max_length=150
+    )
+
+
+class AICreditRefundRequest(BaseModel):
+    reference_id: str = Field(min_length=1, max_length=150)
+    idempotency_key: str = Field(min_length=1, max_length=150)
+    description: str = Field(
+        default="Refund for failed AI generation",
+        max_length=255
+    )

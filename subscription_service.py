@@ -9,13 +9,24 @@ from models import Subscription
 TRIAL_DAYS = 30
 GRACE_DAYS = 5
 
+
 PLANS = {
+    "free_trial": {
+        "name": "Free Trial",
+        "limits": {
+            "businesses": 1,
+            "portfolio": 15,
+            "products": 25,
+            "testimonials": 20,
+        },
+    },
     "pro": {
         "name": "Pro",
-        "amount": 19900,  # ₹199 in paise
+        "amount": 19900,
         "currency": "INR",
-        "plan_id_env": "RAZORPAY_PRO_PLAN_ID",
+        "plan_id_env": "plan_U63JNzZ264tZjI",
         "limits": {
+            "businesses": 3,
             "portfolio": 15,
             "products": 25,
             "testimonials": 20,
@@ -23,18 +34,17 @@ PLANS = {
     },
     "business": {
         "name": "Business",
-        "amount": 49900,  # ₹499 in paise
+        "amount": 49900,
         "currency": "INR",
-        "plan_id_env": "RAZORPAY_BUSINESS_PLAN_ID",
+        "plan_id_env": "plan_U61xhip739UaKV",
         "limits": {
+            "businesses": 10,
             "portfolio": None,
             "products": None,
             "testimonials": None,
         },
     },
 }
-
-
 def utc_now():
     return datetime.now(timezone.utc)
 
@@ -166,7 +176,7 @@ def get_entitlement(db: Session, user_id: int):
     plan_code = subscription.plan_code
 
     # Trial uses the Pro limits during the trial period
-    limits_plan = "pro" if plan_code == "free_trial" else plan_code
+    limits_plan = "free_trial" if plan_code == "free_trial" else plan_code
     plan = PLANS.get(limits_plan)
 
     limits = (

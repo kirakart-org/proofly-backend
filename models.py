@@ -475,3 +475,97 @@ class Service(Base):
         onupdate=func.now(),
         nullable=False,
     )
+
+
+
+class AICreditWallet(Base):
+    __tablename__ = "ai_credit_wallets"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    # Monthly subscription credits
+    monthly_credits_balance = Column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+
+    # Separately purchased credits
+    purchased_credits_balance = Column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+
+    # Monthly allowance based on the current plan
+    monthly_credit_allowance = Column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+
+    billing_period_start = Column(DateTime(timezone=True), nullable=True)
+    billing_period_end = Column(DateTime(timezone=True), nullable=True)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class AICreditTransaction(Base):
+    __tablename__ = "ai_credit_transactions"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    # monthly or purchased
+    credit_bucket = Column(String(20), nullable=False)
+
+    # allocation, deduction, refund, purchase, expiry, adjustment
+    transaction_type = Column(String(30), nullable=False)
+
+    # Positive = credits added; negative = credits deducted
+    amount = Column(Integer, nullable=False)
+
+    # Balance of the relevant bucket after this transaction
+    balance_after = Column(Integer, nullable=False)
+
+    description = Column(String(255), nullable=True)
+
+    # Optional reference to an AI request, payment, or subscription event
+    reference_id = Column(String(150), nullable=True)
+
+    # Prevents duplicate processing of the same event
+    idempotency_key = Column(String(150), unique=True, nullable=True)
+
+    metadata_json = Column(JSON, nullable=True)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+        index=True,
+    )
