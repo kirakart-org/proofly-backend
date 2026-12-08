@@ -36,6 +36,8 @@ from subscription_service import (
     create_trial,
     get_user_subscription,
     subscription_has_access,
+    allocate_monthly_ai_credits,
+    allocate_trial_ai_credits,
 )
 
 from models import (
@@ -634,6 +636,21 @@ async def razorpay_webhook(
 
                         db.add(payment)
 
+            # Allocate subscription AI credits after activation or a successful
+            # recurring charge. The allocator is idempotent per billing period,
+            # so repeated events cannot grant the same period twice.
+            if event_type in {
+                "subscription.activated",
+                "subscription.charged",
+                "subscription.resumed",
+            } and subscription.status == "active":
+                allocate_monthly_ai_credits(
+                    db=db,
+                    subscription=subscription,
+                    period_start=subscription.current_start,
+                    period_end=subscription.current_end,
+                )
+
         db.commit()
     except HTTPException:
         db.rollback()
@@ -786,6 +803,12 @@ def start_free_trial(
                 status_code=409,
                 detail="Your free trial has already expired or been used.",
             )
+
+        # Ensure existing trials have the correct wallet allowance and dates.
+        # The helper is idempotent for this exact trial period.
+        allocate_trial_ai_credits(db, existing_trial)
+        db.commit()
+
         return {
             "message": "Your free trial is already available.",
             "plan": "free_trial",
@@ -810,6 +833,9 @@ def start_free_trial(
         )
 
     trial = create_trial(db, current_user.id)
+    allocate_trial_ai_credits(db, trial)
+    db.commit()
+
     return {
         "message": "Free trial started.",
         "plan": "free_trial",

@@ -1,22 +1,25 @@
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-
-from database import get_db
-from models import AICreditWallet, User
-from auth_routes import get_current_user  # Adjust this import to your project
-
-from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
-from models import AICreditTransaction
-from schemas import AICreditDeductRequest
-from schemas import AICreditRefundRequest
+from database import get_db
+from models import AICreditWallet, AICreditTransaction, User
+from auth_routes import get_current_user
+from schemas import AICreditDeductRequest, AICreditRefundRequest
+
+
 router = APIRouter(
     prefix="/api/v1/ai-credits",
     tags=["AI Credits"],
 )
 
+
+# ============================================================
+# GET AI CREDIT WALLET
+# ============================================================
 
 @router.get("/wallet")
 def get_ai_credit_wallet(
@@ -50,6 +53,11 @@ def get_ai_credit_wallet(
         "billing_period_end": wallet.billing_period_end,
     }
 
+
+# ============================================================
+# DEDUCT AI CREDITS
+# ============================================================
+
 @router.post("/deduct")
 def deduct_ai_credits(
     data: AICreditDeductRequest,
@@ -57,7 +65,7 @@ def deduct_ai_credits(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        # 1. Check whether this request was already processed
+        # 1. Check existing idempotency key
         existing_transaction = (
             db.query(AICreditTransaction)
             .filter(
@@ -68,6 +76,12 @@ def deduct_ai_credits(
         )
 
         if existing_transaction:
+            if existing_transaction.transaction_type != "deduction":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Idempotency key already used for another transaction",
+                )
+
             wallet = (
                 db.query(AICreditWallet)
                 .filter(AICreditWallet.user_id == current_user.id)
@@ -90,7 +104,7 @@ def deduct_ai_credits(
                 ),
             }
 
-        # 2. Lock the wallet row to prevent concurrent overspending
+        # 2. Lock wallet to prevent concurrent spending
         wallet = (
             db.query(AICreditWallet)
             .filter(AICreditWallet.user_id == current_user.id)
@@ -104,12 +118,41 @@ def deduct_ai_credits(
                 detail="AI credit wallet not found",
             )
 
+        # 3. Recheck idempotency after acquiring wallet lock
+        existing_transaction = (
+            db.query(AICreditTransaction)
+            .filter(
+                AICreditTransaction.user_id == current_user.id,
+                AICreditTransaction.idempotency_key == data.idempotency_key,
+            )
+            .first()
+        )
+
+        if existing_transaction:
+            if existing_transaction.transaction_type != "deduction":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Idempotency key already used for another transaction",
+                )
+
+            db.rollback()
+
+            return {
+                "success": True,
+                "already_processed": True,
+                "message": "This deduction was already processed",
+                "total_available_credits": (
+                    wallet.monthly_credits_balance
+                    + wallet.purchased_credits_balance
+                ),
+            }
+
+        # 4. Check available credits
         total_available = (
             wallet.monthly_credits_balance
             + wallet.purchased_credits_balance
         )
 
-        # 3. Check available balance
         if total_available < data.credits:
             raise HTTPException(
                 status_code=400,
@@ -122,9 +165,11 @@ def deduct_ai_credits(
             )
 
         remaining = data.credits
+        monthly_deduction = 0
+        purchased_deduction = 0
         ledger_entries = []
 
-        # 4. Deduct monthly credits first
+        # 5. Deduct monthly credits first
         monthly_deduction = min(
             wallet.monthly_credits_balance,
             remaining,
@@ -140,7 +185,7 @@ def deduct_ai_credits(
                 "balance_after": wallet.monthly_credits_balance,
             })
 
-        # 5. Deduct purchased credits if needed
+        # 6. Deduct purchased credits next
         purchased_deduction = min(
             wallet.purchased_credits_balance,
             remaining,
@@ -155,9 +200,7 @@ def deduct_ai_credits(
                 "balance_after": wallet.purchased_credits_balance,
             })
 
-        # 6. Record ledger entries.
-        # The idempotency key is stored on the first entry only,
-        # because the database column is unique.
+        # 7. Save deduction transactions
         for index, entry in enumerate(ledger_entries):
             transaction = AICreditTransaction(
                 user_id=current_user.id,
@@ -171,6 +214,7 @@ def deduct_ai_credits(
                     data.idempotency_key if index == 0 else None
                 ),
             )
+
             db.add(transaction)
 
         db.commit()
@@ -210,8 +254,9 @@ def deduct_ai_credits(
         )
 
 
-
-from datetime import datetime, timezone
+# ============================================================
+# REFUND AI CREDITS
+# ============================================================
 
 @router.post("/refund")
 def refund_ai_credits(
@@ -220,7 +265,8 @@ def refund_ai_credits(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        # Lock the wallet first. This serializes refunds for this user.
+        # 1. Lock wallet first. All refund operations for this
+        # user must acquire this lock.
         wallet = (
             db.query(AICreditWallet)
             .filter(AICreditWallet.user_id == current_user.id)
@@ -234,8 +280,8 @@ def refund_ai_credits(
                 detail="AI credit wallet not found",
             )
 
-        # Check duplicate refund after obtaining the wallet lock.
-        existing_refund = (
+        # 2. Check idempotency key
+        existing_transaction = (
             db.query(AICreditTransaction)
             .filter(
                 AICreditTransaction.user_id == current_user.id,
@@ -244,14 +290,13 @@ def refund_ai_credits(
             .first()
         )
 
-        if existing_refund:
-            db.rollback()
+        if existing_transaction:
             raise HTTPException(
                 status_code=409,
-                detail="This refund has already been processed",
+                detail="This idempotency key has already been used",
             )
 
-        # Lock original deductions.
+        # 3. Find original deductions
         deductions = (
             db.query(AICreditTransaction)
             .filter(
@@ -269,7 +314,7 @@ def refund_ai_credits(
                 detail="Original deduction not found",
             )
 
-        # Find all previous refunds for this operation.
+        # 4. Find previous refunds for this reference
         previous_refunds = (
             db.query(AICreditTransaction)
             .filter(
@@ -277,31 +322,41 @@ def refund_ai_credits(
                 AICreditTransaction.reference_id == data.reference_id,
                 AICreditTransaction.transaction_type == "refund",
             )
+            .with_for_update()
             .all()
         )
 
+        # 5. Identify already-refunded deduction IDs
         refunded_ids = set()
 
         for refund in previous_refunds:
             metadata = refund.metadata_json or {}
-            deduction_id = metadata.get("original_deduction_id")
+            original_id = metadata.get("original_deduction_id")
 
-            if deduction_id is not None:
-                refunded_ids.add(deduction_id)
+            if original_id is not None:
+                refunded_ids.add(int(original_id))
 
         monthly_refund = 0
         purchased_refund = 0
+        refund_key_used = False
+
         now = datetime.now(timezone.utc)
 
+        # 6. Refund each original deduction at most once
         for deduction in deductions:
+
             if deduction.id in refunded_ids:
                 continue
 
             refund_amount = abs(deduction.amount)
 
-            # Monthly credits should not be restored after
-            # their billing period has expired.
+            if refund_amount <= 0:
+                continue
+
             if deduction.credit_bucket == "monthly":
+
+                # If billing period is known and expired,
+                # do not restore expired monthly credits.
                 period_end = wallet.billing_period_end
 
                 if period_end is not None:
@@ -315,48 +370,54 @@ def refund_ai_credits(
 
                 wallet.monthly_credits_balance += refund_amount
                 monthly_refund += refund_amount
-
                 bucket = "monthly"
 
             elif deduction.credit_bucket == "purchased":
+
                 wallet.purchased_credits_balance += refund_amount
                 purchased_refund += refund_amount
-
                 bucket = "purchased"
 
             else:
                 continue
 
-            db.add(
-                AICreditTransaction(
-                    user_id=current_user.id,
-                    credit_bucket=bucket,
-                    transaction_type="refund",
-                    amount=refund_amount,
-                    balance_after=(
-                        wallet.monthly_credits_balance
-                        if bucket == "monthly"
-                        else wallet.purchased_credits_balance
-                    ),
-                    description=data.description,
-                    reference_id=data.reference_id,
-                    idempotency_key=(
-                        data.idempotency_key
-                        if monthly_refund + purchased_refund == refund_amount
-                        else None
-                    ),
-                    metadata_json={
-                        "original_deduction_id": deduction.id
-                    },
-                )
+            # 7. Record refund with original deduction ID
+            refund_transaction = AICreditTransaction(
+                user_id=current_user.id,
+                credit_bucket=bucket,
+                transaction_type="refund",
+                amount=refund_amount,
+                balance_after=(
+                    wallet.monthly_credits_balance
+                    if bucket == "monthly"
+                    else wallet.purchased_credits_balance
+                ),
+                description=data.description,
+                reference_id=data.reference_id,
+                idempotency_key=(
+                    data.idempotency_key
+                    if not refund_key_used
+                    else None
+                ),
+                metadata_json={
+                    "original_deduction_id": deduction.id
+                },
             )
 
+            db.add(refund_transaction)
+            refund_key_used = True
+
+        # 8. Ensure something was refunded
         if monthly_refund == 0 and purchased_refund == 0:
             raise HTTPException(
                 status_code=409,
-                detail="No refundable credits remain or monthly credits have expired",
+                detail=(
+                    "No refundable credits remain or "
+                    "monthly credits have expired"
+                ),
             )
 
+        # 9. Commit wallet and ledger together
         db.commit()
         db.refresh(wallet)
 
@@ -382,7 +443,7 @@ def refund_ai_credits(
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="Duplicate refund transaction",
+            detail="Duplicate refund transaction or database conflict",
         )
 
     except Exception:

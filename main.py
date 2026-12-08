@@ -123,10 +123,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(auth_router)
-app.include_router(
-    subscription_router,
-    prefix="/api/v1/subscription"
-)
+app.include_router(subscription_router)
 app.include_router(google_auth_router)
 app.include_router(webhook_router)
 app.include_router(feedback_router)

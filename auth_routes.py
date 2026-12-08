@@ -295,10 +295,19 @@ def register(
                 monthly_credits_balance=100,
                 purchased_credits_balance=0,
                 monthly_credit_allowance=100,
+                billing_period_start=trial.trial_start,
+                billing_period_end=trial.trial_end,
             )
-
             db.add(wallet)
-            db.commit()
+        else:
+            # Backfill missing trial dates without changing either credit balance.
+            if existing_wallet.billing_period_start is None:
+                existing_wallet.billing_period_start = trial.trial_start
+            if existing_wallet.billing_period_end is None:
+                existing_wallet.billing_period_end = trial.trial_end
+            existing_wallet.monthly_credit_allowance = 100
+
+        db.commit()
 
     except Exception as exc:
         db.rollback()
