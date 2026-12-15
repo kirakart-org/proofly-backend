@@ -12,3 +12,7 @@ resend
 google-auth
 requests
 email-validator
+langgraph
+langchain
+langchain-groq
+alembic

@@ -14,6 +14,7 @@ from auth_routes import router as auth_router
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 from ai_credit_routes import router as ai_credit_router
+from ai.website_builder.routes import router as website_builder_router
 load_dotenv()
 
 from subscription_routes import (
@@ -130,6 +131,7 @@ app.include_router(feedback_router)
 app.include_router(referral_router)
 app.include_router(services_router)
 app.include_router(ai_credit_router)
+app.include_router(website_builder_router)
 # Create database tables when models are added
 Base.metadata.create_all(bind=engine)
 password_hash = PasswordHash.recommended()
