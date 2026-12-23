@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,11 @@ from security import get_current_user
 from ai.website_builder.config import AI_MOCK_MODE
 from ai.website_builder.graph.workflow import run_website_builder
 from ai.website_builder.services.context_service import build_business_context
+from ai.website_builder.services.credit_service import (
+    deduct_generation_credits,
+    refund_generation_credits,
+    get_wallet_balance,
+)
 from ai.website_builder.services.event_service import (
     add_event,
     get_session_events,
@@ -29,6 +34,7 @@ import os
 import jwt
 
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -76,20 +82,30 @@ def generate_website(
     request: WebsiteGenerationRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
-    try:
-        context_result = build_business_context(
-            db=db,
-            user_id=current_user.id,
-            business_id=request.business_id,
+    """Legacy generation endpoint; credit charging also applies here."""
+    context_result = build_business_context(
+        db=db,
+        user_id=current_user.id,
+        business_id=request.business_id,
+    )
+    if not context_result:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    request_key = idempotency_key or str(uuid4())
+    reference_id = f"legacy-generation:{current_user.id}:{request.business_id}:{request_key}"
+    if len(reference_id) > 150:
+        raise HTTPException(status_code=400, detail="Idempotency-Key is too long")
+
+    deduction = deduct_generation_credits(db, current_user.id, reference_id)
+    if deduction.get("already_processed"):
+        raise HTTPException(
+            status_code=409,
+            detail="This generation request was already charged. Use a new Idempotency-Key for a new attempt.",
         )
 
-        if not context_result:
-            raise HTTPException(
-                status_code=404,
-                detail="Business not found",
-            )
-
+    try:
         state = {
             "user_id": current_user.id,
             "business_id": request.business_id,
@@ -98,8 +114,10 @@ def generate_website(
             "retry_count": 0,
             "validation_errors": [],
         }
-
         state = run_website_builder(state)
+
+        if state.get("generation_status") != "completed":
+            raise RuntimeError("Website generation did not complete successfully")
 
         return {
             "success": True,
@@ -110,19 +128,31 @@ def generate_website(
             "website_plan": state.get("website_plan"),
             "generated_content": state.get("generated_content"),
             "validation_errors": state.get("validation_errors", []),
+            "credits_deducted": deduction.get("credits_deducted", 10),
+            "wallet": get_wallet_balance(db, current_user.id),
         }
+    except Exception as exc:
+        db.rollback()
+        try:
+            refund = refund_generation_credits(db, current_user.id, reference_id)
+        except Exception as refund_exc:
+            print(f"CRITICAL: credit refund failed for {reference_id}: {refund_exc}")
+            raise HTTPException(
+                status_code=500,
+                detail="Generation failed; automatic credit refund could not be confirmed. Please contact support.",
+            ) from exc
 
-    except HTTPException:
-        raise
-
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
-
-    except Exception:
+        if isinstance(exc, HTTPException):
+            raise exc
+        if isinstance(exc, ValueError):
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         raise HTTPException(
             status_code=500,
-            detail="Website generation failed. Please try again.",
-        )
+            detail={
+                "message": "Website generation failed. Credits were refunded.",
+                "wallet": refund,
+            },
+        ) from exc
 
 
 # --------------------------------------------------
@@ -316,32 +346,46 @@ def generate_session_website(
     session_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     session = get_session(
         db=db,
         user_id=current_user.id,
         session_id=session_id,
     )
-
     if not session:
+        raise HTTPException(status_code=404, detail="AI website session not found")
+
+    # Validate business context before charging credits.
+    context_result = build_business_context(
+        db=db,
+        user_id=current_user.id,
+        business_id=session.business_id,
+    )
+    if not context_result:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    # Frontend should reuse this key only when retrying the same HTTP request.
+    request_key = idempotency_key or str(uuid4())
+    reference_id = f"website-generation:{session_id}:{request_key}"
+    if len(reference_id) > 150:
+        raise HTTPException(status_code=400, detail="Idempotency-Key is too long")
+
+    deduction = deduct_generation_credits(
+        db=db,
+        user_id=current_user.id,
+        reference_id=reference_id,
+    )
+    if deduction.get("already_processed"):
         raise HTTPException(
-            status_code=404,
-            detail="AI website session not found",
+            status_code=409,
+            detail=(
+                "This generation request was already charged. Check the session "
+                "status before retrying, or use a new Idempotency-Key for a new attempt."
+            ),
         )
 
     try:
-        context_result = build_business_context(
-            db=db,
-            user_id=current_user.id,
-            business_id=session.business_id,
-        )
-
-        if not context_result:
-            raise HTTPException(
-                status_code=404,
-                detail="Business not found",
-            )
-
         initial_state = {
             "user_id": current_user.id,
             "business_id": session.business_id,
@@ -350,13 +394,15 @@ def generate_session_website(
             "retry_count": 0,
             "validation_errors": [],
         }
-
         result = run_session_website_generation(
             db=db,
             user_id=current_user.id,
             session_id=session_id,
             initial_state=initial_state,
         )
+
+        if result.get("generation_status") != "completed":
+            raise RuntimeError("Website generation did not complete successfully")
 
         return {
             "success": True,
@@ -367,22 +413,47 @@ def generate_session_website(
             "website_plan": result.get("website_plan"),
             "generated_content": result.get("generated_content"),
             "validation_errors": result.get("validation_errors", []),
+            "credits_deducted": deduction.get("credits_deducted", 10),
+            "wallet": get_wallet_balance(db, current_user.id),
         }
 
-    except HTTPException:
-        raise
+    except Exception as exc:
+        db.rollback()
+        try:
+            refund = refund_generation_credits(
+                db=db,
+                user_id=current_user.id,
+                reference_id=reference_id,
+            )
+        except Exception as refund_exc:
+            print(f"CRITICAL: credit refund failed for {reference_id}: {refund_exc}")
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    "Session generation failed; automatic credit refund could not "
+                    "be confirmed. Please contact support."
+                ),
+            ) from exc
 
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=str(exc),
-        )
-
-    except Exception:
+        if isinstance(exc, HTTPException):
+            raise exc
+        if isinstance(exc, ValueError):
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "message": str(exc),
+                    "credits_refunded": True,
+                    "wallet": refund,
+                },
+            ) from exc
         raise HTTPException(
             status_code=500,
-            detail="Session website generation failed.",
-        )
+            detail={
+                "message": "Session website generation failed. Credits were refunded.",
+                "credits_refunded": True,
+                "wallet": refund,
+            },
+        ) from exc
 
 
 
