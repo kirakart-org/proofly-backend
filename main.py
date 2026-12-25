@@ -111,13 +111,14 @@ app = FastAPI(
     description="Backend API for the Proofly platform",
     version="1.0.0"
 )
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "https://proofly-page.vercel.app",
         "https://prooflynk.app",
         "https://www.prooflynk.app",
-        "https://prooflynk-admin-dashboard.vercel.app/"
+        "https://prooflynk-admin-dashboard.vercel.app",
 
         # Local React development
         "http://localhost:5173",
@@ -130,6 +131,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 app.include_router(auth_router)
 app.include_router(subscription_router)
