@@ -102,6 +102,8 @@ from models import Subscription
 from subscription_service import PLANS, get_user_subscription
 from google_auth import router as google_auth_router
 from referral_routes import router as referral_router
+from admin.router import router as admin_router
+
 
 security = HTTPBearer()
 app = FastAPI(
@@ -137,6 +139,7 @@ app.include_router(referral_router)
 app.include_router(services_router)
 app.include_router(ai_credit_router)
 app.include_router(website_builder_router)
+app.include_router(admin_router)
 # Create database tables when models are added
 Base.metadata.create_all(bind=engine)
 password_hash = PasswordHash.recommended()
