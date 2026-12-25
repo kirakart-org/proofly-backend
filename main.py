@@ -117,6 +117,7 @@ app.add_middleware(
         "https://proofly-page.vercel.app",
         "https://prooflynk.app",
         "https://www.prooflynk.app",
+        "https://prooflynk-admin-dashboard.vercel.app/"
 
         # Local React development
         "http://localhost:5173",
