@@ -21,6 +21,10 @@ from subscription_routes import (
     router as subscription_router,
     webhook_router,
 )
+import re
+
+from sqlalchemy.exc import IntegrityError
+from fastapi import HTTPException
 
 from schemas import (
     TestimonialCreate,
@@ -763,7 +767,50 @@ def get_business(
 
     return business
 
-@app.put("/api/v1/business/{business_id}", response_model=BusinessResponse)
+def generate_unique_username(
+    db: Session,
+    business_name: str,
+    current_business_id: int,
+) -> str:
+    """
+    Generate an available URL slug from the business name.
+    Example: The Daily Crumb -> the-daily-crumb
+    """
+
+    base_slug = business_name.lower().strip()
+
+    base_slug = re.sub(r"[^a-z0-9]+", "-", base_slug)
+    base_slug = base_slug.strip("-")
+
+    if not base_slug:
+        raise HTTPException(
+            status_code=422,
+            detail="Business name cannot generate a valid URL."
+        )
+
+    base_slug = base_slug[:80].rstrip("-")
+    slug = base_slug
+    counter = 2
+
+    while True:
+        existing = db.query(Business).filter(
+            Business.username == slug,
+            Business.id != current_business_id
+        ).first()
+
+        if not existing:
+            return slug
+
+        suffix = f"-{counter}"
+        slug = f"{base_slug[:80 - len(suffix)]}{suffix}"
+        counter += 1
+
+
+
+@app.put(
+    "/api/v1/business/{business_id}",
+    response_model=BusinessResponse
+)
 def update_business(
     business_id: int,
     data: BusinessUpdate,
@@ -776,26 +823,88 @@ def update_business(
         current_user.id,
     )
 
-    # Check subscription only when the request explicitly publishes
-    if (
-        "is_published" in data.model_fields_set
-        and data.is_published is True
-    ):
+    update_data = data.model_dump(exclude_unset=True)
+
+    # Check subscription when publishing
+    if update_data.get("is_published") is True:
         require_subscription_access(
             db,
             current_user.id,
         )
 
-    for key, value in data.model_dump(
-        exclude_unset=True
-    ).items():
+    # Update business name
+    if "name" in update_data:
+        new_name = (update_data["name"] or "").strip()
+
+        if not new_name:
+            raise HTTPException(
+                status_code=422,
+                detail="Business name cannot be empty."
+            )
+
+        update_data["name"] = new_name
+
+        # Automatically regenerate URL slug if username
+        # was not explicitly supplied in the request.
+        if "username" not in update_data:
+            update_data["username"] = generate_unique_username(
+                db=db,
+                business_name=new_name,
+                current_business_id=business.id,
+            )
+
+    # Handle manually supplied username
+    if "username" in update_data:
+        username = (update_data["username"] or "").strip().lower()
+
+        username = re.sub(r"[^a-z0-9-]+", "-", username)
+        username = re.sub(r"-+", "-", username).strip("-")
+
+        if not username:
+            raise HTTPException(
+                status_code=422,
+                detail="Please provide a valid username."
+            )
+
+        if len(username) > 80:
+            raise HTTPException(
+                status_code=422,
+                detail="Username cannot exceed 80 characters."
+            )
+
+        existing = db.query(Business).filter(
+            Business.username == username,
+            Business.id != business.id
+        ).first()
+
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail="This business URL is already taken."
+            )
+
+        update_data["username"] = username
+
+    # Apply updates to the existing business record
+    for key, value in update_data.items():
         setattr(business, key, value)
 
-    db.commit()
-    db.refresh(business)
+    try:
+        db.commit()
+        db.refresh(business)
+
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=409,
+            detail="Business URL already exists. Please try another username."
+        )
 
     return business
 
+
+    
 @app.get("/api/v1/business/check-username/{username}")
 def check_username(
     username: str,
