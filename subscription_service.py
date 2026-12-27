@@ -29,7 +29,7 @@ PLANS = {
         "name": "Pro",
         "amount": 19900,
         "currency": "INR",
-        "plan_id_env": "plan_U63JNzZ264tZjI",
+        "plan_id_env": "RAZORPAY_PRO_PLAN_ID",
         "ai_credits": 500,
         "limits": {
             "businesses": 3,
@@ -42,7 +42,7 @@ PLANS = {
         "name": "Business",
         "amount": 49900,
         "currency": "INR",
-        "plan_id_env": "plan_U61xhip739UaKV",
+        "plan_id_env": "RAZORPAY_BUSINESS_PLAN_ID",
         "ai_credits": 2000,
         "limits": {
             "businesses": 10,
