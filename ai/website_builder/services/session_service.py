@@ -4,6 +4,9 @@ from sqlalchemy import desc
 
 from models import AIWebsiteSession, Business
 
+# Experimental Studio generations share this table but stay out of the production builder.
+STUDIO_SESSION_STATUSES = ("studio_running", "studio_completed", "studio_failed")
+
 
 def create_session(
     db: Session,
@@ -58,6 +61,7 @@ def get_session(
         .filter(
             AIWebsiteSession.id == session_id,
             AIWebsiteSession.user_id == user_id,
+            AIWebsiteSession.status.notin_(STUDIO_SESSION_STATUSES),
         )
         .first()
     )
@@ -77,6 +81,7 @@ def list_business_sessions(
         .filter(
             AIWebsiteSession.user_id == user_id,
             AIWebsiteSession.business_id == business_id,
+            AIWebsiteSession.status.notin_(STUDIO_SESSION_STATUSES),
         )
         .order_by(desc(AIWebsiteSession.created_at))
         .all()

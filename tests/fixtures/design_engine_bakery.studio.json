@@ -1,0 +1,237 @@
+{
+  "root": {
+    "props": {
+      "title": "Flour & Fern",
+      "description": "Small-batch breads and cakes baked in Indiranagar.",
+      "palette": "hearth",
+      "accent": "#a76b21",
+      "typography": "editorial",
+      "corners": "soft",
+      "density": "regular",
+      "imageStyle": "warm",
+      "layoutWidth": "narrow"
+    }
+  },
+  "content": [
+    {
+      "type": "Navbar",
+      "props": {
+        "variant": "centered",
+        "tone": "base",
+        "spacing": "regular",
+        "anchor": "top",
+        "brand": "Flour & Fern",
+        "announcement": "",
+        "links": [
+          {
+            "label": "Products",
+            "href": "#products"
+          },
+          {
+            "label": "About",
+            "href": "#about"
+          },
+          {
+            "label": "Reviews",
+            "href": "#reviews"
+          },
+          {
+            "label": "Contact",
+            "href": "#contact"
+          }
+        ],
+        "cta": {
+          "label": "Contact us",
+          "href": "#contact"
+        },
+        "sticky": true,
+        "id": "Navbar-navbar"
+      }
+    },
+    {
+      "type": "Hero",
+      "props": {
+        "variant": "asymmetric",
+        "tone": "base",
+        "spacing": "spacious",
+        "anchor": "home",
+        "eyebrow": "Indiranagar bakery",
+        "title": "Bread worth waking up for",
+        "emphasis": "",
+        "description": "Millet loaves and jaggery brownies from our Indiranagar kitchen.",
+        "primaryCta": {
+          "label": "See our bakes",
+          "href": "#products"
+        },
+        "secondaryCta": {
+          "label": "Get in touch",
+          "href": "#contact"
+        },
+        "image": "https://cdn.prooflynk.test/ff-cover.jpg",
+        "imageAlt": "Flour & Fern",
+        "badge": "",
+        "highlights": [],
+        "id": "Hero-hero"
+      }
+    },
+    {
+      "type": "ProductGrid",
+      "props": {
+        "variant": "horizontal",
+        "tone": "base",
+        "spacing": "spacious",
+        "anchor": "products",
+        "eyebrow": "",
+        "title": "From our oven",
+        "description": "",
+        "columns": "3",
+        "products": [
+          {
+            "name": "Millet Loaf",
+            "description": "Ragi and wheat loaf.",
+            "price": "₹220",
+            "tag": "Breads",
+            "image": "https://cdn.prooflynk.test/millet.jpg"
+          },
+          {
+            "name": "Jaggery Brownie",
+            "description": "Fudgy jaggery brownie.",
+            "price": "₹95.50",
+            "tag": "Treats",
+            "image": "https://cdn.prooflynk.test/brownie.jpg"
+          },
+          {
+            "name": "Mango Cheesecake",
+            "description": "",
+            "price": "",
+            "tag": "",
+            "image": "https://cdn.prooflynk.test/cheesecake.jpg"
+          }
+        ],
+        "cta": {
+          "label": "",
+          "href": ""
+        },
+        "id": "ProductGrid-products"
+      }
+    },
+    {
+      "type": "BrandStory",
+      "props": {
+        "variant": "reversed",
+        "tone": "muted",
+        "spacing": "spacious",
+        "anchor": "about",
+        "eyebrow": "",
+        "title": "About Flour & Fern",
+        "body": "Small-batch breads and cakes baked in Indiranagar.",
+        "quote": "",
+        "signature": "",
+        "image": "https://cdn.prooflynk.test/millet.jpg",
+        "secondaryImage": "https://cdn.prooflynk.test/brownie.jpg",
+        "values": [],
+        "cta": {
+          "label": "",
+          "href": ""
+        },
+        "id": "BrandStory-about"
+      }
+    },
+    {
+      "type": "Testimonials",
+      "props": {
+        "variant": "quote",
+        "tone": "inverse",
+        "spacing": "spacious",
+        "anchor": "reviews",
+        "eyebrow": "",
+        "title": "What neighbours say",
+        "testimonials": [
+          {
+            "quote": "The millet loaf is our weekend staple.",
+            "name": "Ananya Rao",
+            "role": "",
+            "avatar": "https://cdn.prooflynk.test/ananya.jpg",
+            "rating": 5
+          },
+          {
+            "quote": "Lovely brownies.",
+            "name": "Kiran Shah",
+            "role": "",
+            "avatar": "",
+            "rating": 0
+          }
+        ],
+        "id": "Testimonials-testimonials"
+      }
+    },
+    {
+      "type": "ContactSection",
+      "props": {
+        "variant": "centered",
+        "tone": "muted",
+        "spacing": "spacious",
+        "anchor": "contact",
+        "eyebrow": "",
+        "title": "Visit the bakery",
+        "description": "",
+        "address": "12 100 Feet Road, Bengaluru",
+        "phone": "+91 98450 12345",
+        "email": "hello@flourandfern.in",
+        "hours": "",
+        "image": "",
+        "showForm": false,
+        "submitLabel": "",
+        "id": "ContactSection-contact"
+      }
+    },
+    {
+      "type": "Footer",
+      "props": {
+        "variant": "wordmark",
+        "tone": "inverse",
+        "spacing": "compact",
+        "anchor": "footer",
+        "brand": "Flour & Fern",
+        "tagline": "Small-batch breads and cakes baked in Indiranagar.",
+        "linksTitle": "Navigate",
+        "links": [
+          {
+            "label": "Home",
+            "href": "#home"
+          },
+          {
+            "label": "Products",
+            "href": "#products"
+          },
+          {
+            "label": "About",
+            "href": "#about"
+          },
+          {
+            "label": "Reviews",
+            "href": "#reviews"
+          },
+          {
+            "label": "Contact",
+            "href": "#contact"
+          }
+        ],
+        "socials": [
+          {
+            "label": "Instagram",
+            "href": "https://www.instagram.com/flourandfern"
+          },
+          {
+            "label": "Facebook",
+            "href": "https://facebook.com/flourandfern"
+          }
+        ],
+        "copyright": "© Flour & Fern",
+        "showNewsletter": false,
+        "id": "Footer-footer"
+      }
+    }
+  ],
+  "zones": {}
+}

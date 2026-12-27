@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from datetime import datetime, timezone
 from ai_credit_routes import router as ai_credit_router
 from ai.website_builder.routes import router as website_builder_router
+from ai.design_engine.routes import router as studio_router
 load_dotenv()
 
 from subscription_routes import (
@@ -146,6 +147,7 @@ app.include_router(referral_router)
 app.include_router(services_router)
 app.include_router(ai_credit_router)
 app.include_router(website_builder_router)
+app.include_router(studio_router)
 app.include_router(admin_router)
 app.include_router(admin_feedback_router)
 # Create database tables when models are added

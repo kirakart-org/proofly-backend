@@ -1,0 +1,1503 @@
+{
+  "schema": "prooflynk-studio-contract",
+  "version": "1.0.0",
+  "documentVersion": 1,
+  "theme": {
+    "palette": {
+      "options": [
+        "hearth",
+        "sage",
+        "noir",
+        "coastal",
+        "blush",
+        "volt"
+      ],
+      "default": "hearth"
+    },
+    "accent": {
+      "format": "color",
+      "default": ""
+    },
+    "typography": {
+      "options": [
+        "editorial",
+        "classic",
+        "modern",
+        "cinematic",
+        "bold"
+      ],
+      "default": "editorial"
+    },
+    "corners": {
+      "options": [
+        "sharp",
+        "soft",
+        "round"
+      ],
+      "default": "soft"
+    },
+    "density": {
+      "options": [
+        "compact",
+        "regular",
+        "airy"
+      ],
+      "default": "regular"
+    },
+    "imageStyle": {
+      "options": [
+        "natural",
+        "warm",
+        "cinematic",
+        "vivid",
+        "mono"
+      ],
+      "default": "natural"
+    },
+    "layoutWidth": {
+      "options": [
+        "narrow",
+        "standard",
+        "wide"
+      ],
+      "default": "standard"
+    }
+  },
+  "sectionBase": {
+    "tone": [
+      "base",
+      "muted",
+      "inverse",
+      "accent"
+    ],
+    "spacing": [
+      "compact",
+      "regular",
+      "spacious"
+    ]
+  },
+  "root": {
+    "properties": {
+      "title": {
+        "type": "string",
+        "required": true,
+        "label": "Website name",
+        "empty": ""
+      },
+      "description": {
+        "type": "string",
+        "required": false,
+        "label": "SEO description",
+        "empty": ""
+      },
+      "palette": {
+        "type": "enum",
+        "required": true,
+        "label": "Palette",
+        "options": [
+          "hearth",
+          "sage",
+          "noir",
+          "coastal",
+          "blush",
+          "volt"
+        ],
+        "empty": "hearth"
+      },
+      "accent": {
+        "type": "string",
+        "required": false,
+        "label": "Accent color",
+        "format": "color",
+        "empty": ""
+      },
+      "typography": {
+        "type": "enum",
+        "required": true,
+        "label": "Typography",
+        "options": [
+          "editorial",
+          "classic",
+          "modern",
+          "cinematic",
+          "bold"
+        ],
+        "empty": "editorial"
+      },
+      "corners": {
+        "type": "enum",
+        "required": true,
+        "label": "Corners",
+        "options": [
+          "sharp",
+          "soft",
+          "round"
+        ],
+        "empty": "soft"
+      },
+      "density": {
+        "type": "enum",
+        "required": true,
+        "label": "Density",
+        "options": [
+          "compact",
+          "regular",
+          "airy"
+        ],
+        "empty": "regular"
+      },
+      "imageStyle": {
+        "type": "enum",
+        "required": true,
+        "label": "Image treatment",
+        "options": [
+          "natural",
+          "warm",
+          "cinematic",
+          "vivid",
+          "mono"
+        ],
+        "empty": "natural"
+      },
+      "layoutWidth": {
+        "type": "enum",
+        "required": true,
+        "label": "Layout width",
+        "options": [
+          "narrow",
+          "standard",
+          "wide"
+        ],
+        "empty": "standard"
+      }
+    }
+  },
+  "components": {
+    "Navbar": {
+      "name": "Navbar",
+      "label": "Navbar",
+      "description": "Brand, links and a call to action",
+      "defaultVariant": "classic",
+      "defaultAnchor": "top",
+      "variants": [
+        {
+          "id": "minimal",
+          "label": "Minimal",
+          "description": "Logo and a menu button that reveals large links"
+        },
+        {
+          "id": "centered",
+          "label": "Centered",
+          "description": "Logo in the middle with links on both sides"
+        },
+        {
+          "id": "transparent",
+          "label": "Transparent",
+          "description": "Overlays the section below; best above a full-screen hero"
+        },
+        {
+          "id": "announcement",
+          "label": "Announcement bar",
+          "description": "Accent announcement strip above the navigation"
+        },
+        {
+          "id": "classic",
+          "label": "Classic",
+          "description": "Logo left, links right"
+        },
+        {
+          "id": "floating",
+          "label": "Floating",
+          "description": "Detached card bar"
+        }
+      ],
+      "legacyVariants": {},
+      "properties": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "format": "id",
+          "empty": ""
+        },
+        "variant": {
+          "type": "enum",
+          "required": true,
+          "label": "Layout variant",
+          "options": [
+            "minimal",
+            "centered",
+            "transparent",
+            "announcement",
+            "classic",
+            "floating"
+          ],
+          "empty": "classic"
+        },
+        "tone": {
+          "type": "enum",
+          "required": true,
+          "label": "Color tone",
+          "options": [
+            "base",
+            "muted",
+            "inverse",
+            "accent"
+          ],
+          "empty": "base"
+        },
+        "spacing": {
+          "type": "enum",
+          "required": true,
+          "label": "Spacing",
+          "options": [
+            "compact",
+            "regular",
+            "spacious"
+          ],
+          "empty": "regular"
+        },
+        "anchor": {
+          "type": "string",
+          "required": true,
+          "label": "Anchor ID",
+          "format": "anchor",
+          "empty": "top"
+        },
+        "brand": {
+          "type": "string",
+          "required": true,
+          "label": "Brand name",
+          "empty": ""
+        },
+        "announcement": {
+          "type": "string",
+          "required": false,
+          "label": "Announcement bar",
+          "empty": ""
+        },
+        "links": {
+          "type": "array",
+          "required": false,
+          "label": "Links",
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "label": {
+                "type": "string",
+                "required": true,
+                "label": "Label",
+                "empty": ""
+              },
+              "href": {
+                "type": "string",
+                "required": true,
+                "label": "Link",
+                "empty": ""
+              }
+            },
+            "empty": {
+              "label": "",
+              "href": ""
+            }
+          },
+          "empty": []
+        },
+        "cta": {
+          "type": "object",
+          "required": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": false,
+              "label": "Label",
+              "empty": ""
+            },
+            "href": {
+              "type": "string",
+              "required": false,
+              "label": "Link",
+              "empty": ""
+            }
+          },
+          "empty": {
+            "label": "",
+            "href": ""
+          },
+          "label": "Call to action",
+          "format": "link"
+        },
+        "sticky": {
+          "type": "boolean",
+          "required": false,
+          "label": "Sticky on scroll",
+          "empty": false
+        }
+      }
+    },
+    "Hero": {
+      "name": "Hero",
+      "label": "Hero",
+      "description": "Headline, imagery and actions",
+      "defaultVariant": "split",
+      "defaultAnchor": "home",
+      "variants": [
+        {
+          "id": "split",
+          "label": "Split image",
+          "description": "Copy beside an image"
+        },
+        {
+          "id": "fullscreen",
+          "label": "Full-screen",
+          "description": "Full-screen background image with overlaid copy"
+        },
+        {
+          "id": "centered",
+          "label": "Centered",
+          "description": "Oversized centered headline with a wide image below"
+        },
+        {
+          "id": "asymmetric",
+          "label": "Asymmetric",
+          "description": "Asymmetric editorial layout with an oversized headline and offset image"
+        },
+        {
+          "id": "editorial",
+          "label": "Editorial",
+          "description": "Centered headline above a framed image"
+        }
+      ],
+      "legacyVariants": {
+        "cinematic": "fullscreen"
+      },
+      "properties": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "format": "id",
+          "empty": ""
+        },
+        "variant": {
+          "type": "enum",
+          "required": true,
+          "label": "Layout variant",
+          "options": [
+            "split",
+            "fullscreen",
+            "centered",
+            "asymmetric",
+            "editorial"
+          ],
+          "empty": "split"
+        },
+        "tone": {
+          "type": "enum",
+          "required": true,
+          "label": "Color tone",
+          "options": [
+            "base",
+            "muted",
+            "inverse",
+            "accent"
+          ],
+          "empty": "base"
+        },
+        "spacing": {
+          "type": "enum",
+          "required": true,
+          "label": "Spacing",
+          "options": [
+            "compact",
+            "regular",
+            "spacious"
+          ],
+          "empty": "regular"
+        },
+        "anchor": {
+          "type": "string",
+          "required": true,
+          "label": "Anchor ID",
+          "format": "anchor",
+          "empty": "home"
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": false,
+          "label": "Eyebrow",
+          "empty": ""
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "label": "Title",
+          "empty": ""
+        },
+        "emphasis": {
+          "type": "string",
+          "required": false,
+          "label": "Emphasised title",
+          "empty": ""
+        },
+        "description": {
+          "type": "string",
+          "required": false,
+          "label": "Description",
+          "empty": ""
+        },
+        "primaryCta": {
+          "type": "object",
+          "required": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": false,
+              "label": "Label",
+              "empty": ""
+            },
+            "href": {
+              "type": "string",
+              "required": false,
+              "label": "Link",
+              "empty": ""
+            }
+          },
+          "empty": {
+            "label": "",
+            "href": ""
+          },
+          "label": "Primary action",
+          "format": "link"
+        },
+        "secondaryCta": {
+          "type": "object",
+          "required": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": false,
+              "label": "Label",
+              "empty": ""
+            },
+            "href": {
+              "type": "string",
+              "required": false,
+              "label": "Link",
+              "empty": ""
+            }
+          },
+          "empty": {
+            "label": "",
+            "href": ""
+          },
+          "label": "Secondary action",
+          "format": "link"
+        },
+        "image": {
+          "type": "string",
+          "required": false,
+          "label": "Image",
+          "format": "image",
+          "empty": ""
+        },
+        "imageAlt": {
+          "type": "string",
+          "required": false,
+          "label": "Image alt text",
+          "empty": ""
+        },
+        "badge": {
+          "type": "string",
+          "required": false,
+          "label": "Image badge",
+          "empty": ""
+        },
+        "highlights": {
+          "type": "array",
+          "required": false,
+          "label": "Highlights",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "value": {
+                "type": "string",
+                "required": true,
+                "label": "Value",
+                "empty": ""
+              },
+              "label": {
+                "type": "string",
+                "required": true,
+                "label": "Label",
+                "empty": ""
+              }
+            },
+            "empty": {
+              "value": "",
+              "label": ""
+            }
+          },
+          "empty": []
+        }
+      }
+    },
+    "ProductGrid": {
+      "name": "ProductGrid",
+      "label": "Product Grid",
+      "description": "Products, prices and imagery",
+      "defaultVariant": "three-column",
+      "defaultAnchor": "menu",
+      "variants": [
+        {
+          "id": "two-column",
+          "label": "2-column",
+          "description": "Large staggered cards in two columns"
+        },
+        {
+          "id": "three-column",
+          "label": "3-column",
+          "description": "Even three-column grid of product cards"
+        },
+        {
+          "id": "masonry",
+          "label": "Masonry",
+          "description": "Cards of varied heights in flowing columns"
+        },
+        {
+          "id": "horizontal",
+          "label": "Horizontal",
+          "description": "Wide cards with the image beside the details"
+        },
+        {
+          "id": "cards",
+          "label": "Custom grid",
+          "description": "Grid using the Columns setting in Style"
+        },
+        {
+          "id": "menu",
+          "label": "Menu",
+          "description": "Compact price list"
+        },
+        {
+          "id": "featured",
+          "label": "Featured",
+          "description": "Hero product first"
+        }
+      ],
+      "legacyVariants": {},
+      "properties": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "format": "id",
+          "empty": ""
+        },
+        "variant": {
+          "type": "enum",
+          "required": true,
+          "label": "Layout variant",
+          "options": [
+            "two-column",
+            "three-column",
+            "masonry",
+            "horizontal",
+            "cards",
+            "menu",
+            "featured"
+          ],
+          "empty": "three-column"
+        },
+        "tone": {
+          "type": "enum",
+          "required": true,
+          "label": "Color tone",
+          "options": [
+            "base",
+            "muted",
+            "inverse",
+            "accent"
+          ],
+          "empty": "muted"
+        },
+        "spacing": {
+          "type": "enum",
+          "required": true,
+          "label": "Spacing",
+          "options": [
+            "compact",
+            "regular",
+            "spacious"
+          ],
+          "empty": "regular"
+        },
+        "anchor": {
+          "type": "string",
+          "required": true,
+          "label": "Anchor ID",
+          "format": "anchor",
+          "empty": "menu"
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": false,
+          "label": "Eyebrow",
+          "empty": ""
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "label": "Title",
+          "empty": ""
+        },
+        "description": {
+          "type": "string",
+          "required": false,
+          "label": "Description",
+          "empty": ""
+        },
+        "columns": {
+          "type": "enum",
+          "required": false,
+          "label": "Columns",
+          "options": [
+            "2",
+            "3",
+            "4"
+          ],
+          "empty": "3"
+        },
+        "products": {
+          "type": "array",
+          "required": true,
+          "label": "Products",
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "name": {
+                "type": "string",
+                "required": true,
+                "label": "Name",
+                "empty": ""
+              },
+              "description": {
+                "type": "string",
+                "required": false,
+                "label": "Description",
+                "empty": ""
+              },
+              "price": {
+                "type": "string",
+                "required": false,
+                "label": "Price",
+                "empty": ""
+              },
+              "tag": {
+                "type": "string",
+                "required": false,
+                "label": "Tag",
+                "empty": ""
+              },
+              "image": {
+                "type": "string",
+                "required": false,
+                "label": "Image",
+                "format": "image",
+                "empty": ""
+              }
+            },
+            "empty": {
+              "name": "",
+              "description": "",
+              "price": "",
+              "tag": "",
+              "image": ""
+            }
+          },
+          "empty": []
+        },
+        "cta": {
+          "type": "object",
+          "required": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": false,
+              "label": "Label",
+              "empty": ""
+            },
+            "href": {
+              "type": "string",
+              "required": false,
+              "label": "Link",
+              "empty": ""
+            }
+          },
+          "empty": {
+            "label": "",
+            "href": ""
+          },
+          "label": "Call to action",
+          "format": "link"
+        }
+      }
+    },
+    "BrandStory": {
+      "name": "BrandStory",
+      "label": "Brand Story",
+      "description": "Your story, values and photos",
+      "defaultVariant": "split",
+      "defaultAnchor": "story",
+      "variants": [
+        {
+          "id": "split",
+          "label": "Split",
+          "description": "Images on the left"
+        },
+        {
+          "id": "reversed",
+          "label": "Reversed",
+          "description": "Images on the right"
+        },
+        {
+          "id": "centered",
+          "label": "Centered",
+          "description": "Story above photos"
+        }
+      ],
+      "legacyVariants": {},
+      "properties": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "format": "id",
+          "empty": ""
+        },
+        "variant": {
+          "type": "enum",
+          "required": true,
+          "label": "Layout variant",
+          "options": [
+            "split",
+            "reversed",
+            "centered"
+          ],
+          "empty": "split"
+        },
+        "tone": {
+          "type": "enum",
+          "required": true,
+          "label": "Color tone",
+          "options": [
+            "base",
+            "muted",
+            "inverse",
+            "accent"
+          ],
+          "empty": "base"
+        },
+        "spacing": {
+          "type": "enum",
+          "required": true,
+          "label": "Spacing",
+          "options": [
+            "compact",
+            "regular",
+            "spacious"
+          ],
+          "empty": "regular"
+        },
+        "anchor": {
+          "type": "string",
+          "required": true,
+          "label": "Anchor ID",
+          "format": "anchor",
+          "empty": "story"
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": false,
+          "label": "Eyebrow",
+          "empty": ""
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "label": "Title",
+          "empty": ""
+        },
+        "body": {
+          "type": "string",
+          "required": true,
+          "label": "Story",
+          "empty": ""
+        },
+        "quote": {
+          "type": "string",
+          "required": false,
+          "label": "Quote",
+          "empty": ""
+        },
+        "signature": {
+          "type": "string",
+          "required": false,
+          "label": "Signature",
+          "empty": ""
+        },
+        "image": {
+          "type": "string",
+          "required": false,
+          "label": "Main image",
+          "format": "image",
+          "empty": ""
+        },
+        "secondaryImage": {
+          "type": "string",
+          "required": false,
+          "label": "Secondary image",
+          "format": "image",
+          "empty": ""
+        },
+        "values": {
+          "type": "array",
+          "required": false,
+          "label": "Values",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true,
+                "label": "Title",
+                "empty": ""
+              },
+              "description": {
+                "type": "string",
+                "required": false,
+                "label": "Description",
+                "empty": ""
+              }
+            },
+            "empty": {
+              "title": "",
+              "description": ""
+            }
+          },
+          "empty": []
+        },
+        "cta": {
+          "type": "object",
+          "required": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": false,
+              "label": "Label",
+              "empty": ""
+            },
+            "href": {
+              "type": "string",
+              "required": false,
+              "label": "Link",
+              "empty": ""
+            }
+          },
+          "empty": {
+            "label": "",
+            "href": ""
+          },
+          "label": "Call to action",
+          "format": "link"
+        }
+      }
+    },
+    "ImageGallery": {
+      "name": "ImageGallery",
+      "label": "Image Gallery",
+      "description": "A curated set of photographs",
+      "defaultVariant": "mosaic",
+      "defaultAnchor": "gallery",
+      "variants": [
+        {
+          "id": "masonry",
+          "label": "Masonry",
+          "description": "Flowing columns of varied image heights"
+        },
+        {
+          "id": "grid",
+          "label": "Uniform grid",
+          "description": "Even grid of square images"
+        },
+        {
+          "id": "collage",
+          "label": "Editorial collage",
+          "description": "Offset, magazine-style arrangement with generous space"
+        },
+        {
+          "id": "mosaic",
+          "label": "Mosaic",
+          "description": "Mixed tile sizes in a tight grid"
+        },
+        {
+          "id": "filmstrip",
+          "label": "Filmstrip",
+          "description": "Horizontal scrolling strip"
+        }
+      ],
+      "legacyVariants": {},
+      "properties": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "format": "id",
+          "empty": ""
+        },
+        "variant": {
+          "type": "enum",
+          "required": true,
+          "label": "Layout variant",
+          "options": [
+            "masonry",
+            "grid",
+            "collage",
+            "mosaic",
+            "filmstrip"
+          ],
+          "empty": "mosaic"
+        },
+        "tone": {
+          "type": "enum",
+          "required": true,
+          "label": "Color tone",
+          "options": [
+            "base",
+            "muted",
+            "inverse",
+            "accent"
+          ],
+          "empty": "muted"
+        },
+        "spacing": {
+          "type": "enum",
+          "required": true,
+          "label": "Spacing",
+          "options": [
+            "compact",
+            "regular",
+            "spacious"
+          ],
+          "empty": "regular"
+        },
+        "anchor": {
+          "type": "string",
+          "required": true,
+          "label": "Anchor ID",
+          "format": "anchor",
+          "empty": "gallery"
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": false,
+          "label": "Eyebrow",
+          "empty": ""
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "label": "Title",
+          "empty": ""
+        },
+        "description": {
+          "type": "string",
+          "required": false,
+          "label": "Description",
+          "empty": ""
+        },
+        "showCaptions": {
+          "type": "boolean",
+          "required": false,
+          "label": "Show captions",
+          "empty": false
+        },
+        "images": {
+          "type": "array",
+          "required": true,
+          "label": "Images",
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "image": {
+                "type": "string",
+                "required": true,
+                "label": "Image",
+                "format": "image",
+                "empty": ""
+              },
+              "caption": {
+                "type": "string",
+                "required": false,
+                "label": "Caption",
+                "empty": ""
+              }
+            },
+            "empty": {
+              "image": "",
+              "caption": ""
+            }
+          },
+          "empty": []
+        }
+      }
+    },
+    "Testimonials": {
+      "name": "Testimonials",
+      "label": "Testimonials",
+      "description": "Customer reviews and quotes",
+      "defaultVariant": "cards",
+      "defaultAnchor": "reviews",
+      "variants": [
+        {
+          "id": "cards",
+          "label": "Cards",
+          "description": "Grid of reviews"
+        },
+        {
+          "id": "carousel",
+          "label": "Carousel",
+          "description": "Swipeable row of testimonial slides"
+        },
+        {
+          "id": "quote",
+          "label": "Quote-focused",
+          "description": "One large lead quote with supporting reviews below"
+        },
+        {
+          "id": "spotlight",
+          "label": "Spotlight",
+          "description": "One quote at a time"
+        },
+        {
+          "id": "minimal",
+          "label": "Minimal",
+          "description": "Open editorial quotes"
+        }
+      ],
+      "legacyVariants": {},
+      "properties": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "format": "id",
+          "empty": ""
+        },
+        "variant": {
+          "type": "enum",
+          "required": true,
+          "label": "Layout variant",
+          "options": [
+            "cards",
+            "carousel",
+            "quote",
+            "spotlight",
+            "minimal"
+          ],
+          "empty": "cards"
+        },
+        "tone": {
+          "type": "enum",
+          "required": true,
+          "label": "Color tone",
+          "options": [
+            "base",
+            "muted",
+            "inverse",
+            "accent"
+          ],
+          "empty": "inverse"
+        },
+        "spacing": {
+          "type": "enum",
+          "required": true,
+          "label": "Spacing",
+          "options": [
+            "compact",
+            "regular",
+            "spacious"
+          ],
+          "empty": "regular"
+        },
+        "anchor": {
+          "type": "string",
+          "required": true,
+          "label": "Anchor ID",
+          "format": "anchor",
+          "empty": "reviews"
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": false,
+          "label": "Eyebrow",
+          "empty": ""
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "label": "Title",
+          "empty": ""
+        },
+        "testimonials": {
+          "type": "array",
+          "required": true,
+          "label": "Testimonials",
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "quote": {
+                "type": "string",
+                "required": true,
+                "label": "Quote",
+                "empty": ""
+              },
+              "name": {
+                "type": "string",
+                "required": true,
+                "label": "Name",
+                "empty": ""
+              },
+              "role": {
+                "type": "string",
+                "required": false,
+                "label": "Role",
+                "empty": ""
+              },
+              "avatar": {
+                "type": "string",
+                "required": false,
+                "label": "Avatar",
+                "format": "image",
+                "empty": ""
+              },
+              "rating": {
+                "type": "number",
+                "required": false,
+                "label": "Rating",
+                "min": 0,
+                "max": 5,
+                "empty": 0
+              }
+            },
+            "empty": {
+              "quote": "",
+              "name": "",
+              "role": "",
+              "avatar": "",
+              "rating": 0
+            }
+          },
+          "empty": []
+        }
+      }
+    },
+    "ContactSection": {
+      "name": "ContactSection",
+      "label": "Contact Section",
+      "description": "Details, hours and enquiry form",
+      "defaultVariant": "split",
+      "defaultAnchor": "contact",
+      "variants": [
+        {
+          "id": "split",
+          "label": "Split",
+          "description": "Details beside the form"
+        },
+        {
+          "id": "centered",
+          "label": "Centered",
+          "description": "Focused enquiry form"
+        },
+        {
+          "id": "cards",
+          "label": "Cards",
+          "description": "Detail cards and photo"
+        }
+      ],
+      "legacyVariants": {},
+      "properties": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "format": "id",
+          "empty": ""
+        },
+        "variant": {
+          "type": "enum",
+          "required": true,
+          "label": "Layout variant",
+          "options": [
+            "split",
+            "centered",
+            "cards"
+          ],
+          "empty": "split"
+        },
+        "tone": {
+          "type": "enum",
+          "required": true,
+          "label": "Color tone",
+          "options": [
+            "base",
+            "muted",
+            "inverse",
+            "accent"
+          ],
+          "empty": "base"
+        },
+        "spacing": {
+          "type": "enum",
+          "required": true,
+          "label": "Spacing",
+          "options": [
+            "compact",
+            "regular",
+            "spacious"
+          ],
+          "empty": "regular"
+        },
+        "anchor": {
+          "type": "string",
+          "required": true,
+          "label": "Anchor ID",
+          "format": "anchor",
+          "empty": "contact"
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": false,
+          "label": "Eyebrow",
+          "empty": ""
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "label": "Title",
+          "empty": ""
+        },
+        "description": {
+          "type": "string",
+          "required": false,
+          "label": "Description",
+          "empty": ""
+        },
+        "address": {
+          "type": "string",
+          "required": false,
+          "label": "Address",
+          "empty": ""
+        },
+        "phone": {
+          "type": "string",
+          "required": false,
+          "label": "Phone",
+          "empty": ""
+        },
+        "email": {
+          "type": "string",
+          "required": false,
+          "label": "Email",
+          "empty": ""
+        },
+        "hours": {
+          "type": "string",
+          "required": false,
+          "label": "Opening hours",
+          "empty": ""
+        },
+        "image": {
+          "type": "string",
+          "required": false,
+          "label": "Image",
+          "format": "image",
+          "empty": ""
+        },
+        "showForm": {
+          "type": "boolean",
+          "required": false,
+          "label": "Show enquiry form",
+          "empty": false
+        },
+        "submitLabel": {
+          "type": "string",
+          "required": false,
+          "label": "Submit label",
+          "empty": ""
+        }
+      }
+    },
+    "Footer": {
+      "name": "Footer",
+      "label": "Footer",
+      "description": "Links, socials and newsletter",
+      "defaultVariant": "wordmark",
+      "defaultAnchor": "footer",
+      "variants": [
+        {
+          "id": "columns",
+          "label": "Columns",
+          "description": "Structured link columns"
+        },
+        {
+          "id": "centered",
+          "label": "Centered",
+          "description": "Simple and symmetrical"
+        },
+        {
+          "id": "wordmark",
+          "label": "Wordmark",
+          "description": "Oversized brand name"
+        }
+      ],
+      "legacyVariants": {},
+      "properties": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "format": "id",
+          "empty": ""
+        },
+        "variant": {
+          "type": "enum",
+          "required": true,
+          "label": "Layout variant",
+          "options": [
+            "columns",
+            "centered",
+            "wordmark"
+          ],
+          "empty": "wordmark"
+        },
+        "tone": {
+          "type": "enum",
+          "required": true,
+          "label": "Color tone",
+          "options": [
+            "base",
+            "muted",
+            "inverse",
+            "accent"
+          ],
+          "empty": "inverse"
+        },
+        "spacing": {
+          "type": "enum",
+          "required": true,
+          "label": "Spacing",
+          "options": [
+            "compact",
+            "regular",
+            "spacious"
+          ],
+          "empty": "compact"
+        },
+        "anchor": {
+          "type": "string",
+          "required": true,
+          "label": "Anchor ID",
+          "format": "anchor",
+          "empty": "footer"
+        },
+        "brand": {
+          "type": "string",
+          "required": true,
+          "label": "Brand name",
+          "empty": ""
+        },
+        "tagline": {
+          "type": "string",
+          "required": false,
+          "label": "Tagline",
+          "empty": ""
+        },
+        "linksTitle": {
+          "type": "string",
+          "required": false,
+          "label": "Links title",
+          "empty": ""
+        },
+        "links": {
+          "type": "array",
+          "required": false,
+          "label": "Links",
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "label": {
+                "type": "string",
+                "required": true,
+                "label": "Label",
+                "empty": ""
+              },
+              "href": {
+                "type": "string",
+                "required": true,
+                "label": "Link",
+                "empty": ""
+              }
+            },
+            "empty": {
+              "label": "",
+              "href": ""
+            }
+          },
+          "empty": []
+        },
+        "socials": {
+          "type": "array",
+          "required": false,
+          "label": "Social links",
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "label": {
+                "type": "string",
+                "required": true,
+                "label": "Label",
+                "empty": ""
+              },
+              "href": {
+                "type": "string",
+                "required": true,
+                "label": "Link",
+                "empty": ""
+              }
+            },
+            "empty": {
+              "label": "",
+              "href": ""
+            }
+          },
+          "empty": []
+        },
+        "copyright": {
+          "type": "string",
+          "required": false,
+          "label": "Copyright",
+          "empty": ""
+        },
+        "showNewsletter": {
+          "type": "boolean",
+          "required": false,
+          "label": "Show newsletter",
+          "empty": false
+        }
+      }
+    }
+  }
+}
