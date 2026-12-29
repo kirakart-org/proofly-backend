@@ -269,3 +269,53 @@ def load_published(db: Session, user_id: int, business_id: int) -> dict:
         "published_at": _iso(document.published_at),
         "published_by_user_id": document.published_by_user_id,
     }
+
+
+def _root_text(studio_data: dict, key: str) -> str:
+    root = studio_data.get("root")
+    props = root.get("props") if isinstance(root, dict) else None
+    value = props.get(key) if isinstance(props, dict) else None
+    return value.strip() if isinstance(value, str) else ""
+
+
+def published_business(db: Session, username: str) -> Business:
+    business = (
+        db.query(Business)
+        .filter(Business.username == username, Business.is_published == True)
+        .first()
+    )
+    if not business:
+        raise HTTPException(status_code=404, detail="Page not found")
+    return business
+
+
+def load_public_studio(db: Session, business: Business) -> dict:
+    """Return only a validated published Studio snapshot. Draft data is never included."""
+    empty = {"exists": False, "username": business.username, "business_id": business.id}
+    document = get_document(db, business.id)
+    if document is None or document.published_studio_data is None:
+        return empty
+    if document.published_schema_version != STUDIO_SCHEMA_VERSION:
+        return {**empty, "invalid": True}
+    context = build_business_context(db=db, user_id=business.user_id, business_id=business.id)
+    if not context:
+        return {**empty, "invalid": True}
+    try:
+        studio_data = validate_document(
+            document.published_studio_data,
+            context["business_context"],
+            document.published_schema_version,
+        )
+    except HTTPException:
+        return {**empty, "invalid": True}
+    return {
+        "exists": True,
+        "username": business.username,
+        "business_id": business.id,
+        "title": _root_text(studio_data, "title") or business.name,
+        "description": _root_text(studio_data, "description"),
+        "schema_version": document.published_schema_version,
+        "revision": document.published_revision,
+        "published_at": _iso(document.published_at),
+        "studio_data": studio_data,
+    }
