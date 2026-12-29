@@ -12,6 +12,7 @@ from ai.design_engine.api_schemas import StudioGenerationRequest, StudioGenerati
 from ai.design_engine.converter import ConversionError
 from ai.design_engine.graph import run_studio_generation
 from ai.design_engine.schemas import DesignSpecification
+from ai.design_engine.documents import load_draft, replace_draft_from_generation, save_draft
 from ai.design_engine.validator import validate_studio_data
 from ai.website_builder.services.context_service import build_business_context
 from ai.website_builder.services.credit_service import (
@@ -42,6 +43,58 @@ STEP_MESSAGES = {
     "studio_conversion": "Built the Studio document",
     "studio_validation": "Validated the website",
 }
+
+
+def _clip(value: object, limit: int = 240) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = " ".join(value.split())
+    return text[:limit] if text else None
+
+
+def _step_detail(node: str, output: dict) -> dict:
+    """Expose short, real details from a completed generation step."""
+    detail: dict = {}
+    if node == "business_analysis" and isinstance(output.get("business_analysis"), dict):
+        analysis = output["business_analysis"]
+        for key in ("business_type", "target_audience", "audience", "summary"):
+            text = _clip(analysis.get(key))
+            if text:
+                detail[key] = text
+    elif node == "website_planner" and isinstance(output.get("website_plan"), dict):
+        sections = output["website_plan"].get("sections")
+        if isinstance(sections, list):
+            detail["sections"] = [
+                item.get("type") or item.get("kind")
+                for item in sections
+                if isinstance(item, dict) and (item.get("type") or item.get("kind"))
+            ][:12]
+    elif node == "content_generation" and isinstance(output.get("generated_content"), dict):
+        sections = output["generated_content"].get("sections")
+        if isinstance(sections, list):
+            detail["section_count"] = len(sections)
+    elif node == "design_director" and isinstance(output.get("design_direction"), dict):
+        direction = output["design_direction"]
+        detail["direction"] = {
+            key: direction[key]
+            for key in ("archetype", "palette", "typography", "rationale")
+            if isinstance(direction.get(key), str) and direction.get(key)
+        }
+    elif node == "layout_composer" and isinstance(output.get("layout_composition"), dict):
+        sections = output["layout_composition"].get("sections")
+        if isinstance(sections, list):
+            detail["layouts"] = [
+                f"{item.get('kind') or item.get('component')}: {item.get('variant')}"
+                for item in sections
+                if isinstance(item, dict) and item.get("variant")
+            ][:12]
+    elif node == "studio_conversion" and isinstance(output.get("studio_data"), dict):
+        content = output["studio_data"].get("content")
+        if isinstance(content, list):
+            detail["section_count"] = len(content)
+    elif node == "studio_validation":
+        detail["validated"] = output.get("studio_status") == "completed"
+    return {key: value for key, value in detail.items() if value not in (None, "", [], {})}
 
 
 def _error(status: int, code: str, message: str, **extra) -> HTTPException:
@@ -166,11 +219,15 @@ def generate_studio_website(db: Session, user_id: int, request: StudioGeneration
                 db.commit()
             except Exception:
                 db.rollback()
-            _event(db, user_id, session_id, "step_completed", {
+            payload = {
                 "step": node,
                 "message": STEP_MESSAGES.get(node, f"{node} completed"),
                 "output_fields": list(output),
-            })
+            }
+            detail = _step_detail(node, output)
+            if detail:
+                payload["detail"] = detail
+            _event(db, user_id, session_id, "step_completed", payload)
 
         state = {
             "user_id": user_id,
@@ -196,6 +253,7 @@ def generate_studio_website(db: Session, user_id: int, request: StudioGeneration
         session.status = COMPLETED
         session.current_step = "completed"
         session.version += 1
+        replace_draft_from_generation(db, user_id, request.business_id, data, key, session.id)
         db.commit()
         db.refresh(session)
         response = _response(db, session, context, replayed=False)
@@ -230,6 +288,23 @@ def generate_studio_website(db: Session, user_id: int, request: StudioGeneration
 
     _event(db, user_id, session_id, "generation_completed", {"step": "completed", "message": "Website generation completed"})
     return response
+
+
+def latest_studio_website(db: Session, user_id: int, business_id: int) -> dict:
+    """Return the canonical Studio draft for an owned business."""
+    return load_draft(db, user_id, business_id)
+
+
+def save_studio_website(
+    db: Session,
+    user_id: int,
+    business_id: int,
+    studio_data: object,
+    expected_revision: int | None = None,
+    schema_version: int | None = None,
+) -> dict:
+    """Persist an edited Studio document on the owned business without publishing it."""
+    return save_draft(db, user_id, business_id, studio_data, expected_revision, schema_version)
 
 
 def generation_progress(db: Session, user_id: int, key: str, after_event_id: int = 0) -> dict:

@@ -574,6 +574,45 @@ class AICreditTransaction(Base):
 from sqlalchemy import Index
 
 
+class StudioWebsiteDocument(Base):
+    """Canonical Studio draft plus an independent published snapshot for one business."""
+
+    __tablename__ = "studio_website_documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    business_id = Column(
+        Integer,
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    schema_version = Column(Integer, nullable=False, default=1)
+    draft_studio_data = Column(JSON, nullable=False)
+    draft_revision = Column(Integer, nullable=False, default=1)
+    draft_updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    source_session_id = Column(Integer, ForeignKey("ai_website_sessions.id", ondelete="SET NULL"), nullable=True)
+    generation_id = Column(String(64), nullable=True)
+    published_studio_data = Column(JSON, nullable=True)
+    published_schema_version = Column(Integer, nullable=True)
+    published_revision = Column(Integer, nullable=True)
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    published_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
 class AIWebsiteSession(Base):
     __tablename__ = "ai_website_sessions"
 

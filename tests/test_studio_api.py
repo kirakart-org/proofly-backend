@@ -333,6 +333,52 @@ def test_invalid_documents_are_never_returned(api, monkeypatch):
     assert api.credits() == 200
 
 
+def test_latest_studio_website_returns_owned_generation(api):
+    business_id = api.businesses["artisan_bakery"]
+    empty = api.client.get(f"{API}/websites/latest", params={"business_id": business_id}, headers=api.auth)
+    assert empty.status_code == 200 and empty.json() == {"exists": False, "business_id": business_id}
+
+    generated = api.generate().json()
+    latest = api.client.get(f"{API}/websites/latest", params={"business_id": business_id}, headers=api.auth)
+    assert latest.status_code == 200
+    body = latest.json()
+    assert body["exists"] is True
+    assert body["generation_id"] == generated["generation_id"]
+    assert body["studio_data"] == generated["studio_data"]
+    assert api.credits() == 190
+
+    foreign = api.client.get(f"{API}/websites/latest", params={"business_id": business_id}, headers=api.other_auth)
+    assert foreign.status_code == 404
+
+
+def test_saved_studio_website_reopens_without_charging_credits(api):
+    business_id = api.businesses["artisan_bakery"]
+    generated = api.generate().json()
+    edited = generated["studio_data"]
+    edited["root"]["props"]["title"] = "Saved Studio Bakery"
+    current = api.client.get(f"{API}/websites/latest", params={"business_id": business_id}, headers=api.auth).json()
+    saved = api.client.put(
+        f"{API}/websites/latest",
+        params={"business_id": business_id},
+        json={"studio_data": edited, "expected_revision": current["revision"], "schema_version": 1},
+        headers=api.auth,
+    )
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["exists"] is True and body["editor"] == "studio"
+    assert body["studio_data"]["root"]["props"]["title"] == "Saved Studio Bakery"
+    latest = api.client.get(f"{API}/websites/latest", params={"business_id": business_id}, headers=api.auth).json()
+    assert latest["studio_data"]["root"]["props"]["title"] == "Saved Studio Bakery"
+    assert api.credits() == 190
+    foreign = api.client.put(
+        f"{API}/websites/latest",
+        params={"business_id": business_id},
+        json={"studio_data": edited, "expected_revision": saved.json()["revision"], "schema_version": 1},
+        headers=api.other_auth,
+    )
+    assert foreign.status_code == 404
+
+
 def test_production_builder_is_unaffected(api):
     business_id = api.businesses["artisan_bakery"]
     studio = api.generate().json()

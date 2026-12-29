@@ -881,6 +881,7 @@ def get_subscription_usage(
         "plan": entitlement["plan"],
         "has_access": entitlement["has_access"],
         "usage": {
+            "businesses": len(business_ids),
             "portfolio": portfolio_count,
             "products": product_count,
             "testimonials": testimonial_count,
