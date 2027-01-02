@@ -133,6 +133,13 @@ About:
 - Use the actual business description.
 - Do not invent business history.
 
+Testimonials:
+- Use only actual testimonial records from the business context.
+- Every testimonial item must include a title field.
+- Set title to the customer's actual name.
+- Also include customer_name, feedback, rating and photo_url when present.
+- Never invent testimonials, names, ratings or review text.
+
 Contact:
 - Include only verified contact information.
 

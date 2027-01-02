@@ -9,6 +9,9 @@ from ai.website_builder.services import mock_ai_service
 from ai.website_builder.services.website_validator import (
     validate_website_content,
 )
+from ai.website_builder.services.content_normalizer import (
+    normalize_generated_website_content,
+)
 
 from ai.website_builder.schemas.website_content import WebsiteContent
 
@@ -51,6 +54,10 @@ def website_content_generator_node(state: dict) -> dict:
         if not generated_content:
             raise ValueError("Mock website content is missing")
 
+        generated_content = normalize_generated_website_content(
+            generated_content
+        )
+
         validated_content = WebsiteContent.model_validate(
             generated_content
         )
@@ -83,6 +90,7 @@ IMPORTANT:
 - Preserve actual product IDs and image URLs.
 - Do not invent delivery times or business guarantees.
 - Do not invent contact details.
+- For testimonial items, set title to the customer's actual name.
 - Return only valid JSON.
 - Do not wrap the output in Markdown code fences.
 - Do not create or call tools.
@@ -132,6 +140,9 @@ Return JSON matching this structure:
                 )
 
             parsed_json = json.loads(raw_content)
+            parsed_json = normalize_generated_website_content(
+                parsed_json
+            )
 
             validated_content = WebsiteContent.model_validate(
                 parsed_json
