@@ -33,14 +33,42 @@ def owned_context(db: Session, user_id: int, business_id: int) -> dict:
     return context["business_context"]
 
 
-def validate_document(studio_data: object, context: dict, schema_version: int | None = None) -> dict:
+def validate_document(
+    studio_data: object,
+    context: dict,
+    schema_version: int | None = None,
+) -> dict:
     if schema_version is not None and schema_version != STUDIO_SCHEMA_VERSION:
-        raise _error(422, "STUDIO_SCHEMA_UNSUPPORTED", "This Studio document schema version is not supported.")
+        raise _error(
+            422,
+            "STUDIO_SCHEMA_UNSUPPORTED",
+            "This Studio document schema version is not supported.",
+        )
+
     if not isinstance(studio_data, dict):
-        raise _error(422, "STUDIO_DOCUMENT_INVALID", "studio_data is required.")
+        raise _error(
+            422,
+            "STUDIO_DOCUMENT_INVALID",
+            "studio_data is required.",
+        )
+
     report = validate_studio_data(studio_data, context)
+
     if not report.is_valid:
-        raise _error(422, "STUDIO_DOCUMENT_INVALID", "The Studio website could not be saved.")
+        raise _error(
+            422,
+            "STUDIO_DOCUMENT_INVALID",
+            "The Studio website contains invalid properties.",
+            errors=[
+                {
+                    "code": issue.code,
+                    "path": issue.path,
+                    "message": issue.message,
+                }
+                for issue in report.errors
+            ],
+        )
+
     return studio_data
 
 
