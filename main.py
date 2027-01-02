@@ -17,6 +17,7 @@ from ai_credit_routes import router as ai_credit_router
 from ai.website_builder.routes import router as website_builder_router
 from ai.design_engine.routes import router as studio_router
 from ai.design_engine.public_routes import router as public_studio_router
+from qr_routes import router as qr_router
 load_dotenv()
 
 from subscription_routes import (
@@ -150,6 +151,7 @@ app.include_router(ai_credit_router)
 app.include_router(website_builder_router)
 app.include_router(studio_router)
 app.include_router(public_studio_router)
+app.include_router(qr_router)
 app.include_router(admin_router)
 app.include_router(admin_feedback_router)
 # Create database tables when models are added

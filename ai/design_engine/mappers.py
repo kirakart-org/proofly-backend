@@ -227,15 +227,25 @@ def map_about(section: dict, ctx: MappingContext, path: str) -> dict | None:
 
 def map_contact(section: dict, ctx: MappingContext, path: str) -> dict | None:
     b = ctx.business
-    if not b.has_contact:
-        ctx.log.warn("missing_contact", path, "Omitted contact section: the business has no email, phone or address.")
-        return None
     for key in ("email", "phone", "address"):
         if not getattr(b, key):
             ctx.log.warn("missing_contact", f"{path}.{key}", f"Business {key} is not available.")
+    if not b.has_contact:
+        ctx.log.warn(
+            "missing_contact",
+            path,
+            "Generated a form-only contact section because the business has no email, phone or address.",
+        )
     props = new_props("contact")
     _heading(section, props, "Contact")
-    props.update(address=b.address, phone=b.phone, email=b.email, hours="", showForm=False, submitLabel="")
+    props.update(
+        address=b.address,
+        phone=b.phone,
+        email=b.email,
+        hours="",
+        showForm=True,
+        submitLabel="Send Enquiry",
+    )
     props["image"], _ = ctx.take_image()
     return props
 

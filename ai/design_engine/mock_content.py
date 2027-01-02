@@ -42,7 +42,7 @@ def complete_mock_content(state: dict) -> dict:
         })
     if "about" not in present and business.description:
         added.append({"type": "about", "headline": f"About {business.name}", "description": business.description})
-    if "contact" not in present and business.has_contact:
+    if "contact" not in present:
         added.append({"type": "contact", "headline": "Get in touch"})
     sections.extend(added)
 

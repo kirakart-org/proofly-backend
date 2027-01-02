@@ -259,8 +259,13 @@ class _Validator:
         log, b = self.log, self.business
         if name == "ContactSection":
             fields = ("email", "phone", "address", "hours")
-            if not any(text(props.get(f)) for f in fields):
-                log.error("missing_business_data", path, "ContactSection needs at least one contact detail.")
+            has_details = any(text(props.get(f)) for f in fields)
+            if not has_details and props.get("showForm") is not True:
+                log.error(
+                    "missing_business_data",
+                    path,
+                    "ContactSection needs at least one contact detail or an enabled enquiry form.",
+                )
         if b is None:
             return
 

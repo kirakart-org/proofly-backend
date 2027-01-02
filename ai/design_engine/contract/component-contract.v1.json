@@ -1329,13 +1329,13 @@
           "type": "boolean",
           "required": false,
           "label": "Show enquiry form",
-          "empty": false
+          "empty": true
         },
         "submitLabel": {
           "type": "string",
           "required": false,
           "label": "Submit label",
-          "empty": ""
+          "empty": "Send Enquiry"
         }
       }
     },

@@ -180,8 +180,8 @@
         "email": "hello@flourandfern.in",
         "hours": "",
         "image": "",
-        "showForm": false,
-        "submitLabel": "",
+        "showForm": true,
+        "submitLabel": "Send Enquiry",
         "id": "ContactSection-contact"
       }
     },

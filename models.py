@@ -136,6 +136,7 @@ class Business(Base):
 
     is_published = Column(Boolean, default=False)
     published_at = Column(DateTime(timezone=True), nullable=True)
+    qr_identifier = Column(String(32), unique=True, index=True, nullable=True)
 
     # Relationship with User
     user = relationship("User", back_populates="businesses")

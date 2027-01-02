@@ -85,7 +85,9 @@ def test_bakery_conversion():
     }
     assert s["contact"]["email"] == "hello@flourandfern.in"
     assert s["contact"]["phone"] == "+91 98450 12345"
-    assert s["contact"]["showForm"] is False
+    assert s["contact"]["address"] == "12 100 Feet Road, Bengaluru"
+    assert s["contact"]["showForm"] is True
+    assert s["contact"]["submitLabel"] == "Send Enquiry"
     assert s["top"]["brand"] == s["footer"]["brand"] == "Flour & Fern"
     assert s["footer"]["socials"] == [
         {"label": "Instagram", "href": "https://www.instagram.com/flourandfern"},
@@ -111,6 +113,8 @@ def test_photographer_conversion():
     assert s["services"]["products"][1]["tag"] == ""
     assert s["reviews"]["variant"] == "carousel"
     assert s["contact"]["phone"] == ""
+    assert s["contact"]["showForm"] is True
+    assert s["contact"]["submitLabel"] == "Send Enquiry"
     assert {"label": "Website", "href": "https://meeralens.com"} in s["footer"]["socials"]
     assert_registered(data)
     assert_no_sample_content(data)
@@ -153,16 +157,48 @@ def test_missing_images_and_contact_details():
     data = result.unwrap()
     s = sections(data)
 
-    assert "ContactSection" not in types(data)
+    assert "ContactSection" in types(data)
     assert "ImageGallery" not in types(data)
     assert s["home"]["image"] == "" and s["home"]["variant"] == "centered"
     assert s["top"]["variant"] == "classic"
-    assert s["top"]["cta"] == {"label": "", "href": ""}
+    assert s["top"]["cta"] == {"label": "Contact us", "href": "#contact"}
     assert s["about"]["image"] == "" and s["about"]["variant"] == "split"
     assert s["services"]["variant"] == "menu"
     assert all(p["image"] == "" for p in s["services"]["products"])
     assert s["footer"]["socials"] == []
-    assert {"missing_image", "missing_contact", "invalid_image_url", "unresolved_cta"} <= codes(result.warnings)
+    assert s["contact"]["email"] == ""
+    assert s["contact"]["phone"] == ""
+    assert s["contact"]["address"] == ""
+    assert s["contact"]["showForm"] is True
+    assert s["contact"]["submitLabel"] == "Send Enquiry"
+    assert {"missing_image", "missing_contact", "invalid_image_url"} <= codes(result.warnings)
+
+
+def test_generated_contact_form_with_and_without_contact_details():
+    with_contact = bakery_context()
+    generated = convert_to_studio_data(bakery_content(with_contact), with_contact).unwrap()
+    contact = sections(generated)["contact"]
+    assert contact["email"] == "hello@flourandfern.in"
+    assert contact["phone"] == "+91 98450 12345"
+    assert contact["address"] == "12 100 Feet Road, Bengaluru"
+    assert contact["showForm"] is True
+    assert contact["submitLabel"] == "Send Enquiry"
+    assert validate_studio_data(generated, with_contact).is_valid
+
+    without_contact = photographer_context()
+    without_contact["contact"] = {"email": None, "phone": None, "address": None}
+    form_only = convert_to_studio_data(photographer_content(without_contact), without_contact).unwrap()
+    contact = sections(form_only)["contact"]
+    assert (contact["email"], contact["phone"], contact["address"]) == ("", "", "")
+    assert contact["showForm"] is True
+    assert contact["submitLabel"] == "Send Enquiry"
+    assert validate_studio_data(form_only, without_contact).is_valid
+
+    published_without_form = copy.deepcopy(generated)
+    published_contact = next(section for section in published_without_form["content"] if section["type"] == "ContactSection")
+    published_contact["props"]["showForm"] = False
+    published_contact["props"]["submitLabel"] = ""
+    assert validate_studio_data(published_without_form, with_contact).is_valid
 
 
 def test_partial_contact_details_are_not_filled():
@@ -172,6 +208,8 @@ def test_partial_contact_details_are_not_filled():
     content["sections"][1]["contact_items"] = [{"label": "Email", "value": "fake@nowhere.com", "type": "email"}]
     contact = sections(convert_to_studio_data(content, ctx).unwrap())["contact"]
     assert (contact["email"], contact["phone"], contact["address"], contact["hours"]) == ("", "+91 98450 12345", "", "")
+    assert contact["showForm"] is True
+    assert contact["submitLabel"] == "Send Enquiry"
 
 
 def test_empty_product_and_testimonial_lists():
@@ -423,6 +461,8 @@ def test_mock_mode_pipeline_converts_to_importable_studio_data(monkeypatch, tmp_
     assert [p["name"] for p in s["products"]["products"]] == ["Fresh Apples", "Basmati Rice", "Paneer"]
     assert s["products"]["products"][2]["image"] == ""
     assert s["contact"]["email"] == "orders@greenbasket.in"
+    assert s["contact"]["showForm"] is True
+    assert s["contact"]["submitLabel"] == "Send Enquiry"
     assert_no_sample_content(data)
 
     files = []
